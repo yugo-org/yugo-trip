@@ -3,10 +3,14 @@ package com.yugo.trip.dto.response;
 import lombok.Builder;
 import lombok.Data;
 
+import java.math.BigDecimal;
+
 @Data
 @Builder
 public class FareCalculationResponse {
-    private double baseFare;
-    private double discountAmount;
-    private double finalFare;
+    private BigDecimal baseFare;
+    private BigDecimal discountAmount;
+    private BigDecimal finalFare;
+
+
 }
