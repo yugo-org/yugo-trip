@@ -1,6 +1,7 @@
 package com.yugo.trip.entity;
 
 
+import com.yugo.trip.entity.enums.TapMethod;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -9,6 +10,7 @@ import lombok.NoArgsConstructor;
 
 import java.awt.*;
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 
 import com.yugo.trip.entity.enums.TapType;
@@ -32,19 +34,25 @@ public class TapEvent {
     @Column(nullable = false)
     private UUID stopId;
 
-    @Column(nullable = false, name = "type")
-    private TapType tapType;
+    @Column(nullable = false)
+    @Enumerated(EnumType.STRING)
+    private TapType type;
 
     private String deviceId;
 
-    @Column(columnDefinition = "geometry(Point, 4326)")
+    @Column(nullable = false)
+    @Enumerated(EnumType.STRING)
+    private TapMethod method;
+
+    @Column(columnDefinition = "geography(Point, 4326)")
     private Point location;
 
     @Column(nullable = false)
     private Instant recordedAt;
 
+    @Column(columnDefinition = "jsonb")
     @JdbcTypeCode(SqlTypes.JSON)
-    private String metadata;
+    private Map<String, Object> metadata;
 
     
 

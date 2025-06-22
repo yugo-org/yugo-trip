@@ -29,6 +29,7 @@ public class FareAdjustment {
     private UUID tripId;
 
     @Column(name = "type", nullable = false)
+    @Enumerated(EnumType.STRING)
     private FareAdjustmentType type;
 
     @Column(name = "amount", nullable = false, precision = 8, scale = 2)

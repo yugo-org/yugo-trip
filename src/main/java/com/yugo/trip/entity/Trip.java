@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
+
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 import com.yugo.trip.entity.enums.TripStatus;
@@ -17,6 +19,7 @@ import com.yugo.trip.entity.enums.TripStatus;
 public class Trip {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "trip_id", nullable = false, updatable = false)
     private UUID id;
 
     @Column(nullable = false)
@@ -33,21 +36,23 @@ public class Trip {
 
     private UUID endStopId;
 
-    @Column(nullable = false)
-    private double baseFare;
+    @Column(nullable = false, precision = 8, scale = 2)
+    private BigDecimal baseFare;
 
-    private double discountedFare;
+    @Column(nullable = false, precision = 8, scale = 2)
+    private BigDecimal discountedFare;
+
+    @Column(name = "estimated_distance", nullable = false, precision = 8, scale = 2)
+    private BigDecimal distance;
 
     @Enumerated(EnumType.STRING)
-    private TripStatus tripStatus;
+    private TripStatus status;
 
     @CreationTimestamp
     private Instant startedAt;
 
     private Instant completedAt;
 
-    @UpdateTimestamp
-    private Instant lastUpdatedAt;
-
+    @Column(name = "last_heartbeat")
     private Instant lastHeartbeatAt;
 }
