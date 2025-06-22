@@ -1,12 +1,13 @@
 // TripCompletedEvent.java
-package com.yugo.trip.dto;
+package com.yugo.trip.dto.event;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
 public record TripCompletedEvent(
         UUID tripId,
         UUID userId,
-        double finalFare,
+        BigDecimal finalFare,
         Instant completedAt
 ) {}
