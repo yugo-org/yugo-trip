@@ -68,7 +68,7 @@ CREATE TABLE trip_audit_logs (
                                  log_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                                  trip_id UUID REFERENCES trips(trip_id),
                                  action VARCHAR(20) NOT NULL CHECK (action IN (
-                                                                               'FARE_ADJUSTMENT', 'STATUS_CHANGE', 'MANUAL_OVERRIDE'
+                                                                               'FARE_ADJUSTMENT', 'STATUS_CHANGE', 'MANUAL_OVERRIDE','TRIP_STARTED','TRIP_COMPLETED','TRIP_CANCELLED','TRIP_ABANDONED'
                                      )),
                                  performed_by UUID,
                                  old_value JSONB,
