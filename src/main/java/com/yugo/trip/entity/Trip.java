@@ -6,7 +6,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import java.time.Instant;
 import java.util.UUID;
-import com.yugo.trip.enums.TripStatus;
+import com.yugo.trip.entity.enums.TripStatus;
 
 @Entity
 @Table(name = "trips")
@@ -39,7 +39,7 @@ public class Trip {
     private double discountedFare;
 
     @Enumerated(EnumType.STRING)
-    private TripStatus status;
+    private TripStatus tripStatus;
 
     @CreationTimestamp
     private Instant startedAt;
@@ -48,4 +48,6 @@ public class Trip {
 
     @UpdateTimestamp
     private Instant lastUpdatedAt;
+
+    private Instant lastHeartbeatAt;
 }

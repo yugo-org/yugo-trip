@@ -1,10 +1,8 @@
 package com.yugo.trip.entity.enums;
 
 public enum TripStatus {
-    PENDING,
-    IN_PROGRESS,
+    STARTED,
     COMPLETED,
     CANCELLED,
-    FAILED,
-    REFUNDED
+    ABANDONED,
 }
