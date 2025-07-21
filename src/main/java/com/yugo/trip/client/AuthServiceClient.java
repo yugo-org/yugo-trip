@@ -1,19 +1,43 @@
 package com.yugo.trip.client;
 
+import com.yugo.common.dto.auth.UserValidationResponse;
+import com.yugo.common.enums.Role;
 import com.yugo.trip.entity.enums.UserType;
 import org.springframework.cloud.openfeign.FeignClient;
+import com.yugo.trip.config.FeignClientConfig;
+import org.springframework.stereotype.Component;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 
+
+import java.util.List;
 import java.util.UUID;
 
-@FeignClient(name = "auth-service", url = "${external.services.auth.url}")
+@FeignClient(
+        name = "auth-service",
+        url = "${external.services.auth.url}"
+)
+@Component
 public interface AuthServiceClient {
-    @GetMapping("/users/{userId}/validate")
-    boolean validateUser(@PathVariable UUID userId);
+    @GetMapping("/api/users/{userId}/validate")
+    boolean validateUser(
+            @PathVariable ("userId") UUID userId,
+            @RequestHeader("Authorization") String authorizationHeader
+    );
 
-    @GetMapping("/users/{userId}/type")
-    UserType getUserType(@PathVariable UUID userId);
+    @GetMapping("/api/users/{userId}/type")
+    UserType getUserType(
+            @PathVariable("userId") UUID userId,
+            @RequestHeader("Authorization") String token
 
-//    boolean validateUser(java.util.UUID userId);
+    );
+
+    @GetMapping("/api/auth/validate")
+    UserValidationResponse validateToken(
+            @RequestHeader("Authorization") String token,
+            @RequestParam(name = "requiredRoles", required = false) List<Role> requiredRoles
+    );
+
 }

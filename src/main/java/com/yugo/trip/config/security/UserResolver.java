@@ -15,7 +15,8 @@ import java.util.UUID;
 public class UserResolver implements HandlerMethodArgumentResolver {
     @Override
     public boolean supportsParameter(MethodParameter parameter) {
-        return parameter.hasParameterAnnotation(CurrentUser.class);
+        return parameter.hasParameterAnnotation(CurrentUser.class)
+                && parameter.getParameterType().equals(UUID.class);
     }
 
     @Override
@@ -23,10 +24,35 @@ public class UserResolver implements HandlerMethodArgumentResolver {
             MethodParameter parameter,
             ModelAndViewContainer mavContainer,
             NativeWebRequest webRequest,
-            WebDataBinderFactory binderFactory
-    ) {
-        JwtAuthenticationToken auth = (JwtAuthenticationToken)
-                SecurityContextHolder.getContext().getAuthentication();
-        return UUID.fromString(auth.getToken().getSubject());
+            WebDataBinderFactory binderFactory) throws Exception {
+
+
+
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        System.out.println("Resolving userId from auth: " + auth);
+
+
+        if (auth == null || !auth.isAuthenticated()) {
+            return null;
+        }
+
+        Object principal = auth.getPrincipal();
+        System.out.println("Authentication principal: " + principal);
+
+
+        if (principal instanceof UUID) {
+            return principal;
+        }
+
+        if (principal instanceof String) {
+            return UUID.fromString((String) principal);
+        }
+
+        // fallback: if the token itself is available (in case of JwtAuthenticationToken)
+        if (auth instanceof JwtAuthenticationToken jwtAuth) {
+            return UUID.fromString(jwtAuth.getToken().getSubject());
+        }
+
+        throw new IllegalStateException("Unable to resolve userId from authentication principal");
     }
 }

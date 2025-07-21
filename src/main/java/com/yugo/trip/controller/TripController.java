@@ -1,6 +1,7 @@
 package com.yugo.trip.controller;
 
 
+import com.yugo.trip.config.security.CurrentUser;
 import com.yugo.trip.dto.request.EndTripRequest;
 import com.yugo.trip.dto.request.StartTripRequest;
 import com.yugo.trip.dto.response.TripResponse;
@@ -25,12 +26,13 @@ public class TripController {
     @PostMapping("/start")
     @Operation(summary = "Start a new trip")
     @ResponseStatus(HttpStatus.CREATED)
-    public TripResponse startTrip(@Valid @RequestBody StartTripRequest startTripRequest, @RequestHeader("X-User-ID") UUID userId) {
-
-        return tripService.startTrip(startTripRequest, userId);
+    public TripResponse startTrip(@Valid @RequestBody StartTripRequest request,
+                                  @CurrentUser UUID userId) {
+        return tripService.startTrip(request, userId);
     }
 
-    @PostMapping("{tripId}/end")
+
+    @PostMapping("/{tripId}/end")
     @Operation(summary = "End an ongoing trip")
     public TripResponse endTrip(
             @PathVariable UUID tripId,

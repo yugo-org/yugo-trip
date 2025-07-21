@@ -1,7 +1,9 @@
 package com.yugo.trip.service;
 
+import com.nimbusds.jose.proc.SecurityContext;
 import com.yugo.trip.client.AuthServiceClient;
 import com.yugo.trip.client.WalletServiceClient;
+import com.yugo.trip.config.SecurityConfig;
 import com.yugo.trip.dto.event.TripCompletedEvent;
 import com.yugo.trip.dto.request.*;
 import com.yugo.trip.dto.response.*;
@@ -9,12 +11,15 @@ import com.yugo.trip.entity.*;
 import com.yugo.trip.exception.*;
 import com.yugo.trip.entity.enums.*;
 import com.yugo.trip.repository.*;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 
 import org.springframework.data.domain.Pageable;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -36,8 +41,24 @@ public class TripService {
 
     @Transactional
     public TripResponse startTrip(StartTripRequest request, UUID userId) {
-        // Validate user
-        if (!authClient.validateUser(userId)) {
+        if (userId == null) {
+            throw new InvalidUserException("UserId is null");
+        }
+
+        // Get Authorization header from current HTTP request
+        ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+        if (attrs == null) {
+            throw new InvalidUserException("Cannot get request attributes");
+        }
+        HttpServletRequest httpRequest = attrs.getRequest();
+        String authHeader = httpRequest.getHeader("Authorization");
+
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            throw new InvalidUserException("Authorization header missing or invalid");
+        }
+
+        // Validate user with authHeader
+        if (!authClient.validateUser(userId, authHeader)) {
             throw new InvalidUserException("User validation failed");
         }
 
@@ -81,6 +102,8 @@ public class TripService {
     // TripService.java (Updated)
     @Transactional
     public TripResponse endTrip(UUID tripId, EndTripRequest request, UUID userId) {
+
+
         Trip trip = tripRepo.findById(tripId)
                 .orElseThrow(() -> new TripNotFoundException("Trip not found"));
 
@@ -91,13 +114,28 @@ public class TripService {
         if (trip.getStatus() != TripStatus.STARTED) {
             throw new InvalidTripStateException("Trip not in progress");
         }
+        // Extract Authorization header like in startTrip()
+        ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+        if (attrs == null) {
+            throw new InvalidUserException("Cannot get request attributes");
+        }
+        HttpServletRequest httpRequest = attrs.getRequest();
+        String authHeader = httpRequest.getHeader("Authorization");
+
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            throw new InvalidUserException("Authorization header missing or invalid");
+        }
+
+// Now call with token
+        UserType userType = authClient.getUserType(userId, authHeader);
+
 
         // Calculate fare
         FareCalculationResponse fare = fareCalculator.calculateFare(
                 trip.getRouteId(),
                 trip.getStartStopId(),
                 request.getEndStopId(),
-                authClient.getUserType(userId)
+                userType
         );
 
         // Update trip
