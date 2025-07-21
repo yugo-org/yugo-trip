@@ -147,11 +147,11 @@ public class TripService {
         tripRepo.save(trip);
 
         // Charge wallet
-        walletClient.debitWallet(
+        walletClient.deductFare(
                 userId,
-                trip.getWalletId(),
                 fare.getFinalFare(),
-                "trip:" + tripId
+                String.format("Trip %s completed", tripId)
+
         );
 
         // Record tap-out
@@ -190,7 +190,13 @@ public class TripService {
     public Page<TripResponse> getAllTrips(Pageable pageable) {
         return tripRepo.findAll(pageable).map(this::mapToResponse);
 
+    }
+    @Transactional
+    public TripResponse getActiveTrip(UUID userId) {
+        Trip trip = tripRepo.findByUserIdAndStatus(userId, TripStatus.STARTED)
+                .orElseThrow(() -> new TripNotFoundException("No active trip found for user"));
 
+        return mapToResponse(trip);
     }
 
     private TripResponse mapToResponse(Trip trip) {
