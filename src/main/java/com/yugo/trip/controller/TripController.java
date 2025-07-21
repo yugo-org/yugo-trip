@@ -42,5 +42,11 @@ public class TripController {
         return tripService.endTrip(tripId, endTripRequest, userId);
     }
 
+    @GetMapping("/active")
+    @Operation(summary = "Get active trip for the user")
+    public TripResponse getActiveTrip(@CurrentUser UUID userId) {
+        return tripService.getActiveTrip(userId);
+    }
+
 
 }
