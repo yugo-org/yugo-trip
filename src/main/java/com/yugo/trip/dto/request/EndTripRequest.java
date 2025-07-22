@@ -7,9 +7,11 @@ import java.util.UUID;
 
 @Data
 public class EndTripRequest {
-    @NotNull
-    private UUID endStopId;
+    private double lat;
+    private double lon;
 
     @NotNull
     private String method;
+
+    private String deviceId;
 }

@@ -1,9 +1,8 @@
 package com.yugo.trip.service;
 
-import com.nimbusds.jose.proc.SecurityContext;
+import com.yugo.common.enums.UserType;
 import com.yugo.trip.client.AuthServiceClient;
 import com.yugo.trip.client.WalletServiceClient;
-import com.yugo.trip.config.SecurityConfig;
 import com.yugo.trip.dto.event.TripCompletedEvent;
 import com.yugo.trip.dto.request.*;
 import com.yugo.trip.dto.response.*;
@@ -11,6 +10,8 @@ import com.yugo.trip.entity.*;
 import com.yugo.trip.exception.*;
 import com.yugo.trip.entity.enums.*;
 import com.yugo.trip.repository.*;
+import com.yugo.common.dto.route.StopResponse;
+import com.yugo.common.dto.route.FareCalculation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
+import com.yugo.trip.client.RouteServiceClient;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -32,30 +34,22 @@ import java.util.UUID;
 public class TripService {
     private final TripRepository tripRepo;
     private final TapEventRepository tapEventRepo;
-    private final FareCalculatorService fareCalculator;
     private final TripMetricsService metrics;
     private final AuthServiceClient authClient;
     private final WalletServiceClient walletClient;
     private final TripAuditLogRepository auditLogRepo;
     private final TripEventPublisher eventPublisher;
+    private final RouteServiceClient routeClient;
 
     @Transactional
-    public TripResponse startTrip(StartTripRequest request, UUID userId) {
+    public TripResponse startTrip(StartTripRequest request, UUID userId) throws InvalidTapException {
         if (userId == null) {
             throw new InvalidUserException("UserId is null");
         }
 
         // Get Authorization header from current HTTP request
-        ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-        if (attrs == null) {
-            throw new InvalidUserException("Cannot get request attributes");
-        }
-        HttpServletRequest httpRequest = attrs.getRequest();
-        String authHeader = httpRequest.getHeader("Authorization");
+        String authHeader = extractBearerToken();
 
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            throw new InvalidUserException("Authorization header missing or invalid");
-        }
 
         // Validate user with authHeader
         if (!authClient.validateUser(userId, authHeader)) {
@@ -67,25 +61,40 @@ public class TripService {
             throw new InvalidTripStateException("User has an active trip");
         }
 
-        // Create trip
+        StopResponse nearestStop = routeClient.getNearestStop(
+                request.getLat(), request.getLon(), request.getRouteId());
+
         Trip trip = Trip.builder()
                 .userId(userId)
                 .walletId(request.getWalletId())
                 .routeId(request.getRouteId())
-                .startStopId(request.getStartStopId())
+                .startStopId(nearestStop.getStopId())
                 .status(TripStatus.STARTED)
                 .baseFare(BigDecimal.ZERO)
                 .build();
 
+
         trip = tripRepo.save(trip);
         metrics.incrementStartedTrips();
+
+        TapMethod method;
+        try {
+            method = TapMethod.valueOf(request.getMethod());
+        } catch (IllegalArgumentException e) {
+            throw new InvalidTapException("Unknown tap method: " + request.getMethod());
+        }
+
+        if (method.equals(TapMethod.NFC) && (request.getDeviceId() == null || request.getDeviceId().isBlank())) {
+            throw new IllegalArgumentException("deviceId is required for NFC tap method");
+        }
+
 
         // Record tap-in
         TapEvent tapIn = TapEvent.builder()
                 .tripId(trip.getId())
                 .type(TapType.IN)
-                .method(TapMethod.valueOf(request.getMethod()))
-                .stopId(request.getStartStopId())
+                .method(method)
+                .stopId(nearestStop.getStopId())
                 .recordedAt(Instant.now())
                 .metadata(Map.of(
                         "deviceModel", "NFC-Reader-X200",
@@ -101,7 +110,7 @@ public class TripService {
 
     // TripService.java (Updated)
     @Transactional
-    public TripResponse endTrip(UUID tripId, EndTripRequest request, UUID userId) {
+    public TripResponse endTrip(UUID tripId, EndTripRequest request, UUID userId) throws InvalidTapException {
 
 
         Trip trip = tripRepo.findById(tripId)
@@ -114,32 +123,30 @@ public class TripService {
         if (trip.getStatus() != TripStatus.STARTED) {
             throw new InvalidTripStateException("Trip not in progress");
         }
-        // Extract Authorization header like in startTrip()
-        ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-        if (attrs == null) {
-            throw new InvalidUserException("Cannot get request attributes");
-        }
-        HttpServletRequest httpRequest = attrs.getRequest();
-        String authHeader = httpRequest.getHeader("Authorization");
+        String authHeader = extractBearerToken();
 
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            throw new InvalidUserException("Authorization header missing or invalid");
-        }
-
-// Now call with token
+        // Now call with token
         UserType userType = authClient.getUserType(userId, authHeader);
 
 
         // Calculate fare
-        FareCalculationResponse fare = fareCalculator.calculateFare(
+        StopResponse endStop = routeClient.getNearestStop(
+                request.getLat(), request.getLon(), trip.getRouteId());
+
+        FareCalculation fare = routeClient.calculateFare(
                 trip.getRouteId(),
                 trip.getStartStopId(),
-                request.getEndStopId(),
+                endStop.getStopId(),
                 userType
         );
+        if (fare == null || fare.getFinalFare() == null) {
+            throw new InvalidTripStateException("Fare calculation failed or returned null");
+        }
+
+
 
         // Update trip
-        trip.setEndStopId(request.getEndStopId());
+        trip.setEndStopId(endStop.getStopId());
         trip.setBaseFare(fare.getBaseFare());
         trip.setDiscountedFare(fare.getFinalFare());
         trip.setStatus(TripStatus.COMPLETED);
@@ -153,13 +160,22 @@ public class TripService {
                 String.format("Trip %s completed", tripId)
 
         );
+        TapMethod method;
+        try {
+            method = TapMethod.valueOf(request.getMethod());
+        } catch (IllegalArgumentException e) {
+            throw new InvalidTapException("Unknown tap method: " + request.getMethod());
+        }
+
 
         // Record tap-out
         tapEventRepo.save(TapEvent.builder()
                 .tripId(tripId)
                 .type(TapType.OUT)
-                .method(TapMethod.valueOf(request.getMethod()))
-                .stopId(request.getEndStopId())
+                .method(
+                        method
+                )
+                .stopId(endStop.getStopId())
                 .recordedAt(Instant.now())
                 .build());
 
@@ -198,6 +214,19 @@ public class TripService {
 
         return mapToResponse(trip);
     }
+
+    private String extractBearerToken() {
+        ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+        if (attrs == null) throw new InvalidUserException("Cannot get request attributes");
+        String header = attrs.getRequest().getHeader("Authorization");
+        if (header == null || !header.startsWith("Bearer ")) {
+            throw new InvalidUserException("Authorization header missing or invalid");
+        }
+        return header;
+    }
+
+
+
 
     private TripResponse mapToResponse(Trip trip) {
         return TripResponse.builder()

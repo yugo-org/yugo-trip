@@ -5,6 +5,7 @@ import com.yugo.trip.config.security.CurrentUser;
 import com.yugo.trip.dto.request.EndTripRequest;
 import com.yugo.trip.dto.request.StartTripRequest;
 import com.yugo.trip.dto.response.TripResponse;
+import com.yugo.trip.exception.InvalidTapException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -27,7 +28,7 @@ public class TripController {
     @Operation(summary = "Start a new trip")
     @ResponseStatus(HttpStatus.CREATED)
     public TripResponse startTrip(@Valid @RequestBody StartTripRequest request,
-                                  @CurrentUser UUID userId) {
+                                  @CurrentUser UUID userId) throws InvalidTapException {
         return tripService.startTrip(request, userId);
     }
 
@@ -37,7 +38,7 @@ public class TripController {
     public TripResponse endTrip(
             @PathVariable UUID tripId,
             @Valid @RequestBody EndTripRequest endTripRequest,
-            @RequestHeader("X-User-ID") UUID userId) {
+            @RequestHeader("X-User-ID") UUID userId) throws InvalidTapException {
 
         return tripService.endTrip(tripId, endTripRequest, userId);
     }

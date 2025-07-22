@@ -2,7 +2,7 @@ package com.yugo.trip.client;
 
 import com.yugo.common.dto.auth.UserValidationResponse;
 import com.yugo.common.enums.Role;
-import com.yugo.trip.entity.enums.UserType;
+import com.yugo.common.enums.UserType;
 import org.springframework.cloud.openfeign.FeignClient;
 import com.yugo.trip.config.FeignClientConfig;
 import org.springframework.stereotype.Component;

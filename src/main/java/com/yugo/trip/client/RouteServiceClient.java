@@ -1,20 +1,29 @@
 package com.yugo.trip.client;
 
+import com.yugo.common.dto.route.FareCalculation;
+import com.yugo.common.dto.route.StopResponse;
+import com.yugo.common.enums.UserType;
 import org.springframework.cloud.openfeign.FeignClient;
-import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 
-import java.util.UUID;
 
-@FeignClient(name = "route-service", url = "${external.services.route.url}")
-@Profile("!dev") // Use the real service in non-dev profiles
+import java.util.UUID;
+@FeignClient(name = "yugo-route", url = "${external.services.route.url}")
 public interface RouteServiceClient {
-    @GetMapping("/routes/{routeId}/fare")
-    double calculateFare(
-            @PathVariable UUID routeId,
-            @RequestParam UUID startStopId,
-            @RequestParam UUID endStopId
+
+    @GetMapping("/api/stops/nearest")
+    StopResponse getNearestStop(
+            @RequestParam double lat,
+            @RequestParam double lon,
+            @RequestParam(required = false) UUID routeId
+    );
+
+    @GetMapping("/api/fares/calculate")
+    FareCalculation calculateFare(
+            @RequestParam UUID routeId,
+            @RequestParam UUID fromStopId,
+            @RequestParam UUID toStopId,
+            @RequestParam UserType userType
     );
 }
