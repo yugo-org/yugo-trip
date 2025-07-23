@@ -38,7 +38,7 @@ CREATE TABLE tap_events (
                             type VARCHAR(10) NOT NULL CHECK (type IN ('IN', 'OUT')),
                             method VARCHAR(10) NOT NULL CHECK (method IN ('NFC', 'QR', 'MANUAL')),
                             stop_id UUID NOT NULL,                       -- FK to yugo_route.stops
-                            device_id TEXT,
+                            device_id UUID NOT NULL,
                             location GEOGRAPHY(POINT, 4326),
                             recorded_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
                             metadata JSONB,

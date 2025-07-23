@@ -39,3 +39,5 @@ src/main/java/com/yugo/trip/client/mock
 src/main/java/com/yugo/trip/config/security/UserResolverDev.java
 src/main/java/com/yugo/trip/config/SecurityConfigDev.java
 src/main/resources/application-dev.properties
+
+DONOTREADME.md
