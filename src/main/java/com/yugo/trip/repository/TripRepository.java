@@ -27,4 +27,8 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
     List<Trip> findAbandonedTrips(@Param("status") TripStatus status,
                                   @Param("threshold") Instant threshold);
 
+    @Query("SELECT t FROM Trip t WHERE t.status = 'ACTIVE' AND t.startedAt < :expirationThreshold")
+    List<Trip> findActiveTripsStartedBefore(@Param("expirationThreshold") Instant expirationThreshold);
+
+
 }

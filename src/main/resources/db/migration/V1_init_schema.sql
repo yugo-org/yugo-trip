@@ -18,8 +18,7 @@ CREATE TABLE trips (
                        estimated_distance NUMERIC(8, 2),        -- In kilometers/meters
                        currency VARCHAR(3) DEFAULT 'NPR',       -- For future multi-currency
                        status VARCHAR(20) NOT NULL
-                           CHECK (status IN ('STARTED', 'COMPLETED', 'CANCELLED', 'ABANDONED'))
-                                                DEFAULT 'STARTED',
+                           CHECK (status IN ('STARTED', 'COMPLETED', 'CANCELLED', 'ABANDONED','EXPIRED','FAILED')),
                        started_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
                        completed_at TIMESTAMPTZ,
                        last_heartbeat TIMESTAMPTZ,
@@ -68,7 +67,7 @@ CREATE TABLE trip_audit_logs (
                                  log_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                                  trip_id UUID REFERENCES trips(trip_id),
                                  action VARCHAR(20) NOT NULL CHECK (action IN (
-                                                                               'FARE_ADJUSTMENT', 'STATUS_CHANGE', 'MANUAL_OVERRIDE','TRIP_STARTED','TRIP_COMPLETED','TRIP_CANCELLED','TRIP_ABANDONED'
+                                                                               'FARE_ADJUSTMENT', 'STATUS_CHANGE', 'MANUAL_OVERRIDE','TRIP_STARTED','TRIP_COMPLETED','TRIP_CANCELLED','TRIP_ABANDONED','TRIP_EXPIRED'
                                      )),
                                  performed_by UUID,
                                  old_value JSONB,

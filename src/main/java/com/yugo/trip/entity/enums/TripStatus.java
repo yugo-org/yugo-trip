@@ -5,4 +5,6 @@ public enum TripStatus {
     COMPLETED,
     CANCELLED,
     ABANDONED,
+    EXPIRED,
+    FAILED
 }

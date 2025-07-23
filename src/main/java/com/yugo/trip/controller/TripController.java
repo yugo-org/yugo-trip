@@ -29,6 +29,10 @@ public class TripController {
     @ResponseStatus(HttpStatus.CREATED)
     public TripResponse startTrip(@Valid @RequestBody StartTripRequest request,
                                   @CurrentUser UUID userId) throws InvalidTapException {
+
+        if(getActiveTrip(userId) != null) {
+            throw new InvalidTapException("User already has an active trip. Please tap out first");
+        }
         return tripService.startTrip(request, userId);
     }
 
@@ -39,6 +43,9 @@ public class TripController {
             @PathVariable UUID tripId,
             @Valid @RequestBody EndTripRequest endTripRequest,
             @RequestHeader("X-User-ID") UUID userId) throws InvalidTapException {
+        if (getActiveTrip(userId) == null) {
+            throw new InvalidTapException("No active trip found for the user. Please start a trip first.");
+        }
 
         return tripService.endTrip(tripId, endTripRequest, userId);
     }

@@ -1,6 +1,7 @@
 package com.yugo.trip.client;
 
 import com.yugo.common.dto.route.FareCalculation;
+import com.yugo.common.dto.route.RouteStopResponse;
 import com.yugo.common.dto.route.StopResponse;
 import com.yugo.common.enums.UserType;
 import org.springframework.cloud.openfeign.FeignClient;
@@ -25,5 +26,10 @@ public interface RouteServiceClient {
             @RequestParam UUID fromStopId,
             @RequestParam UUID toStopId,
             @RequestParam UserType userType
+    );
+
+    @GetMapping("api/routes/{routeId}/stops")
+    RouteStopResponse getRouteStops(
+            @RequestParam UUID routeId
     );
 }

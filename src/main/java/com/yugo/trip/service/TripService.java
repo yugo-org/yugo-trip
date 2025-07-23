@@ -1,5 +1,6 @@
 package com.yugo.trip.service;
 
+import com.yugo.common.dto.route.RouteStopResponse;
 import com.yugo.common.enums.UserType;
 import com.yugo.common.dto.token.TokenRequest;
 import com.yugo.trip.client.AuthServiceClient;
@@ -17,6 +18,8 @@ import com.yugo.common.dto.route.FareCalculation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.crossstore.ChangeSetPersister;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 
@@ -27,6 +30,8 @@ import com.yugo.trip.client.RouteServiceClient;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -43,6 +48,11 @@ public class TripService {
     private final TripEventPublisher eventPublisher;
     private final RouteServiceClient routeClient;
     private final TokenServiceClient tokenClient;
+
+
+
+    @Value("${trip.max-duration-minutes}")
+    private long maxTripDurationMinutes;
 
 
     @Transactional
@@ -236,6 +246,99 @@ public class TripService {
         );
         return mapToResponse(trip);
     }
+    @Transactional
+    public void expireTrip(UUID tripId) throws ChangeSetPersister.NotFoundException, InvalidTapException {
+        Trip trip = tripRepo.findById(tripId)
+                .orElseThrow(ChangeSetPersister.NotFoundException::new);
+
+        if (!trip.getStatus().equals(TripStatus.STARTED)) {
+            throw new IllegalStateException("Trip is not active");
+        }
+
+        Instant expiredEndTime = trip.getStartedAt().plusSeconds(maxTripDurationMinutes * 60);
+
+        trip.setCompletedAt(expiredEndTime);
+        trip.setStatus(TripStatus.EXPIRED);
+        trip.setBaseFare(calculateMaxFare(trip));// your logic for max fare or penalty
+        trip.setDiscountedFare(trip.getBaseFare()); // Assuming no discount for expired trips
+        trip.setEndStopId(null); // No end stop for expired trips
+
+        tripRepo.save(trip);
+
+        // Charge wallet
+        walletClient.deductFare(
+                trip.getUserId(),
+                trip.getBaseFare(),
+                String.format("Trip %s expired", tripId)
+
+        );
+        TapMethod method;
+        try {
+            method = TapMethod.valueOf(String.valueOf(TapMethod.MANUAL));
+        } catch (IllegalArgumentException e) {
+            throw new InvalidTapException("Unknown tap method: " + TapMethod.MANUAL);
+        }
+
+
+        // Record tap-out
+        tapEventRepo.save(TapEvent.builder()
+                .tripId(tripId)
+                .type(TapType.OUT)
+                .method(
+                        method
+                )
+                .deviceId(null) // No device for manual expiration
+                .stopId(null)
+                .recordedAt(Instant.now())
+                .build());
+
+        // Audit log
+        auditLogRepo.save(TripAuditLog.builder()
+                .tripId(tripId)
+                .action(AuditAction.TRIP_COMPLETED)
+                .performedBy(trip.getUserId())
+                .newValue(String.format(
+                        "{\"fare\":%.2f,\"discount\":%.2f}",
+                        trip.getBaseFare(),
+                        trip.getDiscountedFare()
+                ))
+
+                .build());
+
+        eventPublisher.publishTripExpired(
+                trip,
+                new TripCompletedEvent(
+                        trip.getId(),
+                        trip.getUserId(),
+                        trip.getDiscountedFare(),
+                        expiredEndTime
+                )
+        );
+
+//        auditService.logTripExpired(trip.getUserId(), tripId, expiredEndTime, trip.getFare());
+    }
+
+    private BigDecimal calculateMaxFare(Trip trip) {
+        BigDecimal maxFare = BigDecimal.ZERO;
+        // Implement your logic to calculate max fare or penalty fare
+        List<RouteStopResponse> stops = Collections.singletonList(routeClient.getRouteStops(trip.getRouteId()));
+        FareCalculation fare = routeClient.calculateFare(
+                trip.getRouteId(),
+                stops.getFirst().getStopId(),
+                stops.getLast().getStopId(),
+                UserType.REGULAR
+        );
+        if (fare == null) {
+            maxFare = BigDecimal.valueOf(100); // Default penalty fare if calculation fails
+
+        }else {
+
+            maxFare = fare.getFinalFare().add(BigDecimal.valueOf(100));
+        }
+        return maxFare;
+
+    }
+
 
     @Transactional
     public Page<TripResponse> getAllTrips(Pageable pageable) {

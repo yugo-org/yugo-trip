@@ -45,6 +45,22 @@ public class TripEventPublisher {
         applicationEventPublisher.publishEvent(event);
         auditLogRepo.save(convertToAuditLog(event));
     }
+    public void publishTripExpired(Trip trip, TripCompletedEvent tripCompletedEvent) {
+        TripCompletedEvent event = new TripCompletedEvent(
+                trip.getId(),
+                trip.getUserId(),
+                trip.getDiscountedFare(),
+                Instant.now()
+        );
+
+        applicationEventPublisher.publishEvent(event);
+        auditLogRepo.save(TripAuditLog.builder()
+                .tripId(trip.getId())
+                .action(AuditAction.TRIP_EXPIRED)
+                .performedBy(UUID.fromString("system"))
+                .newValue("{\"status\":\"EXPIRED\"}")
+                .build());
+    }
 
     private TripAuditLog convertToAuditLog(TripCompletedEvent event) {
         return TripAuditLog.builder()
