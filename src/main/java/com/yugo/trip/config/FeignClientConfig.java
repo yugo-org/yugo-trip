@@ -14,6 +14,7 @@ public class FeignClientConfig implements RequestInterceptor {
             System.out.println("Feign interceptor: no authentication context available");
             return;
         }
+        template.header("Accept", "application/json");
 
         var auth = context.getAuthentication();
         var token = auth.getCredentials() != null ? auth.getCredentials().toString() : null;
