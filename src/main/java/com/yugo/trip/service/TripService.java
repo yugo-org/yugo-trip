@@ -1,7 +1,9 @@
 package com.yugo.trip.service;
 
 import com.yugo.common.enums.UserType;
+import com.yugo.common.dto.token.TokenRequest;
 import com.yugo.trip.client.AuthServiceClient;
+import com.yugo.trip.client.TokenServiceClient;
 import com.yugo.trip.client.WalletServiceClient;
 import com.yugo.trip.dto.event.TripCompletedEvent;
 import com.yugo.trip.dto.request.*;
@@ -40,6 +42,8 @@ public class TripService {
     private final TripAuditLogRepository auditLogRepo;
     private final TripEventPublisher eventPublisher;
     private final RouteServiceClient routeClient;
+    private final TokenServiceClient tokenClient;
+
 
     @Transactional
     public TripResponse startTrip(StartTripRequest request, UUID userId) throws InvalidTapException {
@@ -83,9 +87,37 @@ public class TripService {
         } catch (IllegalArgumentException e) {
             throw new InvalidTapException("Unknown tap method: " + request.getMethod());
         }
+        if (method == TapMethod.NFC) {
+            // Validate device
+            var device = tokenClient.getDevice(request.getDeviceId());
+            if (!device.isActive()) {
+                throw new InvalidTapException("Inactive or invalid NFC tap device");
+            }
 
-        if (method.equals(TapMethod.NFC) && (request.getDeviceId() == null || request.getDeviceId().isBlank())) {
-            throw new IllegalArgumentException("deviceId is required for NFC tap method");
+            // Validate token from mobile
+            var validationResult = tokenClient.validateNfcToken(
+                    TokenRequest.builder()
+                        .token(request.getToken())       // you may need to add token field to StartTripRequest
+                        .deviceId(request.getDeviceId())
+                        .userId(userId.toString())
+                        .build());
+
+            if (!"Token Validated Successfully".equals(validationResult.getMessage())) {
+                throw new InvalidTapException("Invalid or expired token");
+            }
+        }
+
+        if (method == TapMethod.QR) {
+            var result = tokenClient.validateQrToken(Map.of("token", request.getToken()));
+            String validatedUserId = result.getBody().get("userId");
+            if (!userId.toString().equals(validatedUserId)) {
+                throw new InvalidTapException("QR token does not match user");
+            }
+        }
+
+
+        if (request.getDeviceId() == null || request.getDeviceId().toString().isBlank()) {
+            throw new IllegalArgumentException("deviceId is required ");
         }
 
 
@@ -94,6 +126,7 @@ public class TripService {
                 .tripId(trip.getId())
                 .type(TapType.IN)
                 .method(method)
+                .deviceId(request.getDeviceId())
                 .stopId(nearestStop.getStopId())
                 .recordedAt(Instant.now())
                 .metadata(Map.of(
@@ -175,6 +208,7 @@ public class TripService {
                 .method(
                         method
                 )
+                        .deviceId(request.getDeviceId())
                 .stopId(endStop.getStopId())
                 .recordedAt(Instant.now())
                 .build());
@@ -189,6 +223,7 @@ public class TripService {
                         fare.getFinalFare(),
                         fare.getDiscountAmount()
                 ))
+
                 .build());
 
         eventPublisher.publishTripCompleted(
