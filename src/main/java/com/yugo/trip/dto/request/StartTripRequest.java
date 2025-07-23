@@ -20,7 +20,10 @@ public class StartTripRequest {
     private String method; // NFC/QR
     private double lat;
     private  double lon;
+    @NotNull
+    private UUID deviceId;
+    @NotNull
+    private String token;
 
-    private String deviceId;
 }
 

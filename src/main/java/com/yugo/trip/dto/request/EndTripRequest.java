@@ -13,5 +13,5 @@ public class EndTripRequest {
     @NotNull
     private String method;
 
-    private String deviceId;
+    private UUID deviceId;
 }
