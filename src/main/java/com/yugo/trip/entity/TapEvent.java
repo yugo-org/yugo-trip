@@ -38,7 +38,7 @@ public class TapEvent {
     @Enumerated(EnumType.STRING)
     private TapType type;
 
-    private String deviceId;
+    private UUID deviceId;
 
     @Column(nullable = false)
     @Enumerated(EnumType.STRING)
