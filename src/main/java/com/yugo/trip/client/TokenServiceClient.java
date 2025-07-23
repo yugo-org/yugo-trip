@@ -25,9 +25,6 @@ public interface TokenServiceClient {
     @GetMapping("/api/devices/{deviceId}")
     DeviceRegisterResponse getDevice(@PathVariable UUID deviceId);
 
-    @PostMapping("/api/token/qr/validate")
-    ResponseEntity<Map<String, String>> validateQrToken(@RequestBody Map<String, String> body);
-
     @PostMapping("/api/token/validate")
-    TokenResponse validateNfcToken(@RequestBody TokenRequest request);
+    TokenResponse validateToken(@RequestBody TokenRequest request);
 }

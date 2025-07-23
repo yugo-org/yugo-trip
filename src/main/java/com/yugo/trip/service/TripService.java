@@ -105,7 +105,7 @@ public class TripService {
             }
 
             // Validate token from mobile
-            var validationResult = tokenClient.validateNfcToken(
+            var validationResult = tokenClient.validateToken(
                     TokenRequest.builder()
                         .token(request.getToken())       // you may need to add token field to StartTripRequest
                         .deviceId(request.getDeviceId())
@@ -116,15 +116,6 @@ public class TripService {
                 throw new InvalidTapException("Invalid or expired token");
             }
         }
-
-        if (method == TapMethod.QR) {
-            var result = tokenClient.validateQrToken(Map.of("token", request.getToken()));
-            String validatedUserId = result.getBody().get("userId");
-            if (!userId.toString().equals(validatedUserId)) {
-                throw new InvalidTapException("QR token does not match user");
-            }
-        }
-
 
         if (request.getDeviceId() == null || request.getDeviceId().toString().isBlank()) {
             throw new IllegalArgumentException("deviceId is required ");
