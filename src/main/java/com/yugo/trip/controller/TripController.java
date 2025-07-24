@@ -10,10 +10,14 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import com.yugo.trip.service.TripService;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -55,6 +59,37 @@ public class TripController {
     public TripResponse getActiveTrip(@CurrentUser UUID userId) {
         return tripService.getActiveTrip(userId);
     }
+
+    @GetMapping
+    @Operation(
+            summary = "Get all trips for the user",
+            description = "Retrieves all trips associated with the current user."
+    )
+    @PreAuthorize("hasRole('ADMIN')")
+    public Page<TripResponse> getAllTrips(Pageable pageable) {
+        return tripService.getAllTrips(pageable);
+    }
+
+    @GetMapping("/active/all")
+    @Operation(
+            summary = "Get all active trips",
+            description = "Retrieves all active trips across all users."
+    )
+    @PreAuthorize("hasRole('ADMIN')")
+    public List<TripResponse> getAllActiveTrips() {
+        return tripService.getAllActiveTrips();
+    }
+
+    @GetMapping("/user")
+    @Operation(
+            summary = "Get trips by user ID",
+            description = "Retrieves all trips associated with a specific user ID."
+    )
+    public Page<TripResponse> getTripsByUserId(@RequestParam UUID userId, Pageable pageable) {
+        return tripService.getTripsByUserId(userId, pageable);
+    }
+
+
 
 
 }

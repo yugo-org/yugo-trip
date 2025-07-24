@@ -1,5 +1,6 @@
 package com.yugo.trip.repository;
 
+import com.yugo.trip.dto.response.TripResponse;
 import com.yugo.trip.entity.TapEvent;
 import com.yugo.trip.entity.Trip;
 import com.yugo.trip.entity.enums.TripStatus;
@@ -30,5 +31,8 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
     @Query("SELECT t FROM Trip t WHERE t.status = 'ACTIVE' AND t.startedAt < :expirationThreshold")
     List<Trip> findActiveTripsStartedBefore(@Param("expirationThreshold") Instant expirationThreshold);
 
+    List<Trip> findAllByStatus(TripStatus status);
+
+    Page<Trip> findTripsByUserId(UUID userId, Pageable pageable);
 
 }

@@ -337,11 +337,41 @@ public class TripService {
 
     }
     @Transactional
+    public Page<TripResponse> getTripsByUserId(UUID userId, Pageable pageable) {
+        if (userId == null) {
+            throw new InvalidUserException("UserId is null");
+        }
+
+        // Get Authorization header from current HTTP request
+        String authHeader = extractBearerToken();
+
+        // Validate user with authHeader
+        if (!authClient.validateUser(userId, authHeader)) {
+            throw new InvalidUserException("User validation failed");
+        }
+
+        return tripRepo.findTripsByUserId(userId, pageable).map(this::mapToResponse);
+
+    }
+
+
+    @Transactional
     public TripResponse getActiveTrip(UUID userId) {
         Trip trip = tripRepo.findByUserIdAndStatus(userId, TripStatus.STARTED)
                 .orElseThrow(() -> new TripNotFoundException("No active trip found for user"));
 
         return mapToResponse(trip);
+    }
+
+    @Transactional
+    public List<TripResponse> getAllActiveTrips() {
+        List<Trip> activeTrips = tripRepo.findAllByStatus(TripStatus.STARTED);
+        if (activeTrips.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return activeTrips.stream()
+                .map(this::mapToResponse)
+                .toList();
     }
 
     private String extractBearerToken() {
@@ -367,4 +397,6 @@ public class TripService {
                 .completedAt(trip.getCompletedAt())
                 .build();
     }
+
+
 }
