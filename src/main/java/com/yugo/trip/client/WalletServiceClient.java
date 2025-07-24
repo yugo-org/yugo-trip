@@ -13,7 +13,7 @@ import java.util.UUID;
 
 @FeignClient(name = "yugo-wallet", url = "${external.services.wallet.url}")
 public interface WalletServiceClient {
-    @PostMapping("/api/wallet/deduct")
+    @PostMapping("/api/wallets/deduct")
     TransactionDto deductFare(
             @RequestHeader("X-User-ID") UUID userId,
             @RequestParam("amount") BigDecimal amount,
