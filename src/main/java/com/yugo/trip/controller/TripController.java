@@ -62,7 +62,7 @@ public class TripController {
 
     @GetMapping
     @Operation(
-            summary = "Get all trips for the user",
+            summary = "Get all trips for all of the users",
             description = "Retrieves all trips associated with the current user."
     )
     @PreAuthorize("hasRole('ADMIN')")
