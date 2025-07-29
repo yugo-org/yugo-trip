@@ -1,7 +1,7 @@
 package com.yugo.trip.controller;
 
-import com.yugo.trip.dto.ShiftCreateDTO;
-import com.yugo.trip.dto.ShiftDTO;
+import com.yugo.trip.dto.shift.ShiftCreateDTO;
+import com.yugo.trip.dto.shift.ShiftDTO;
 import com.yugo.trip.entity.OperatorShift;
 import com.yugo.trip.service.OperatorShiftService;
 import jakarta.validation.Valid;

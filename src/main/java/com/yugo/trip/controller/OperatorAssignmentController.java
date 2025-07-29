@@ -1,7 +1,7 @@
 package com.yugo.trip.controller;
 
-import com.yugo.trip.dto.AssignmentCreateDTO;
-import com.yugo.trip.dto.AssignmentDTO;
+import com.yugo.trip.dto.assignment.AssignmentCreateDTO;
+import com.yugo.trip.dto.assignment.AssignmentDTO;
 import com.yugo.trip.entity.OperatorAssignment;
 import com.yugo.trip.service.OperatorAssignmentService;
 import jakarta.validation.Valid;

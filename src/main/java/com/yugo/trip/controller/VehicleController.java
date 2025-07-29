@@ -1,7 +1,7 @@
 package com.yugo.trip.controller;
 
-import com.yugo.trip.dto.VehicleCreateDTO;
-import com.yugo.trip.dto.VehicleDTO;
+import com.yugo.trip.dto.vehicle.VehicleCreateDTO;
+import com.yugo.trip.dto.vehicle.VehicleDTO;
 import com.yugo.trip.entity.Vehicle;
 import com.yugo.trip.entity.enums.VehicleStatus;
 import com.yugo.trip.entity.enums.VehicleType;
@@ -17,7 +17,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
