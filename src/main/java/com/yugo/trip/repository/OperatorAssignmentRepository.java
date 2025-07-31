@@ -14,7 +14,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public interface OperatorAssignmentRepository extends JpaRepository<OperatorAssignment, Long> {
+public interface OperatorAssignmentRepository extends JpaRepository<OperatorAssignment, UUID> {
     List<OperatorAssignment> findByOperatorId(UUID operatorId);
 
     List<OperatorAssignment> findByVehicle_VehicleId(UUID vehicleId);
@@ -42,7 +42,6 @@ public interface OperatorAssignmentRepository extends JpaRepository<OperatorAssi
             "AND CURRENT_TIMESTAMP BETWEEN oa.startTime AND COALESCE(oa.endTime, CURRENT_TIMESTAMP)")
     List<OperatorAssignment> findActiveAssignmentsByStatus(@Param("status") AssignmentStatus status);
 
-
     @Query("SELECT CASE WHEN COUNT(oa) > 0 THEN TRUE ELSE FALSE END " +
             "FROM OperatorAssignment oa " +
             "WHERE oa.operatorId = :operatorId " +
@@ -59,8 +58,9 @@ public interface OperatorAssignmentRepository extends JpaRepository<OperatorAssi
     @Query("UPDATE OperatorAssignment oa " +
             "SET oa.status = 'ACTIVE' " +
             "WHERE oa.status = 'SCHEDULED' " +
-            "AND oa.startTime <= :now")
-    void activateScheduledAssignments(@Param("now") Instant now);
+            "AND oa.startTime <= :now " +
+            "AND (oa.endTime IS NULL OR oa.endTime >= :now)")  // Add this condition
+    int activateScheduledAssignments(@Param("now") Instant now);
 
     @Modifying
     @Query("UPDATE OperatorAssignment oa " +
@@ -68,10 +68,28 @@ public interface OperatorAssignmentRepository extends JpaRepository<OperatorAssi
             "WHERE oa.status = 'ACTIVE' " +
             "AND oa.endTime IS NOT NULL " +
             "AND oa.endTime <= :now")
-    void completeEndedAssignments(@Param("now") Instant now);
+    int completeEndedAssignments(@Param("now") Instant now);
 
     List<OperatorAssignment> findByOperatorIdAndStatus(
             UUID operatorId,
             AssignmentStatus status
     );
+
+    List<OperatorAssignment> findAllByStatusAndStartTimeBeforeAndEndTimeAfter(
+            AssignmentStatus status,
+            Instant startTimeThreshold,
+            Instant endTimeThreshold
+    );
+
+
+    @Query("SELECT oa FROM OperatorAssignment oa " +
+            "WHERE oa.status = :status " +
+            "AND (oa.endTime IS NULL OR oa.endTime > :currentTime)")
+    List<OperatorAssignment> findByStatusAndEndTimeAfter(
+            @Param("status") AssignmentStatus status,
+            @Param("currentTime") Instant currentTime
+    );
+
+    @Query("SELECT oa FROM OperatorAssignment oa WHERE oa.status = 'ACTIVE' AND CURRENT_TIMESTAMP BETWEEN oa.startTime AND COALESCE(oa.endTime, CURRENT_TIMESTAMP)")
+    List<OperatorAssignment> findActiveAssignments();
 }

@@ -31,28 +31,37 @@ public class Trip {
     @Column(nullable = false)
     private UUID routeId;
 
+    @Column(nullable = true)
+    private UUID vehicleId;
+
     @Column(nullable = false)
     private UUID startStopId;
 
+    @Column(nullable = true)
     private UUID endStopId;
 
     @Column(nullable = false, precision = 8, scale = 2)
     private BigDecimal baseFare;
 
-    @Column(nullable = false, precision = 8, scale = 2)
+    @Column(precision = 8, scale = 2)
     private BigDecimal discountedFare;
 
-    @Column(name = "estimated_distance", nullable = false, precision = 8, scale = 2)
-    private BigDecimal distance;
+    @Column(name = "estimated_distance", precision = 8, scale = 2)
+    private BigDecimal estimatedDistance;
+
+    @Column(length = 3)
+    private String currency;
 
     @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
     private TripStatus status;
 
     @CreationTimestamp
+    @Column(nullable = false, updatable = false)
     private Instant startedAt;
 
     private Instant completedAt;
 
     @Column(name = "last_heartbeat")
-    private Instant lastHeartbeatAt;
+    private Instant lastHeartbeat;
 }

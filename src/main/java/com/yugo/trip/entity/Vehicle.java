@@ -1,8 +1,8 @@
 package com.yugo.trip.entity;
 
-import com.yugo.trip.entity.enums.FuelType;
-import com.yugo.trip.entity.enums.VehicleStatus;
-import com.yugo.trip.entity.enums.VehicleType;
+import com.yugo.common.enums.vehicle.FuelType;
+import com.yugo.common.enums.vehicle.VehicleStatus;
+import com.yugo.common.enums.vehicle.VehicleType;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -11,7 +11,6 @@ import lombok.NoArgsConstructor;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;

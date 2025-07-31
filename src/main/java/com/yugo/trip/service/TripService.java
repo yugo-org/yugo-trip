@@ -1,6 +1,7 @@
 package com.yugo.trip.service;
 
 import com.yugo.common.dto.route.RouteStopResponse;
+import com.yugo.common.dto.wallet.WalletDTO;
 import com.yugo.common.enums.UserType;
 import com.yugo.common.dto.token.TokenRequest;
 import com.yugo.trip.client.AuthServiceClient;
@@ -75,14 +76,17 @@ public class TripService {
             throw new InvalidTripStateException("User has an active trip");
         }
 
-        StopResponse nearestStop = routeClient.getNearestStop(
-                request.getLat(), request.getLon(), request.getRouteId());
+//        StopResponse nearestStop = routeClient.getNearestStop(
+//                request.getLat(), request.getLon(), request.getRouteId());
+
+        WalletDTO walletDTO = walletClient.getWallet(userId);
 
         Trip trip = Trip.builder()
                 .userId(userId)
-                .walletId(request.getWalletId())
+                .walletId(walletDTO.getId())
                 .routeId(request.getRouteId())
-                .startStopId(nearestStop.getStopId())
+//                .startStopId(nearestStop.getStopId())
+                .startStopId(request.getStartStopId())
                 .status(TripStatus.STARTED)
                 .baseFare(BigDecimal.ZERO)
                 .build();
@@ -128,7 +132,8 @@ public class TripService {
                 .type(TapType.IN)
                 .method(method)
                 .deviceId(request.getDeviceId())
-                .stopId(nearestStop.getStopId())
+//                .stopId(nearestStop.getStopId())
+                .stopId(request.getStartStopId())
                 .recordedAt(Instant.now())
                 .metadata(Map.of(
                         "deviceModel", "NFC-Reader-X200",
@@ -163,14 +168,15 @@ public class TripService {
         UserType userType = authClient.getUserType(userId, authHeader);
 
 
-        // Calculate fare
-        StopResponse endStop = routeClient.getNearestStop(
-                request.getLat(), request.getLon(), trip.getRouteId());
+//        // Calculate fare
+//        StopResponse endStop = routeClient.getNearestStop(
+//                request.getLat(), request.getLon(), trip.getRouteId());
 
         FareCalculation fare = routeClient.calculateFare(
                 trip.getRouteId(),
                 trip.getStartStopId(),
-                endStop.getStopId(),
+                request.getEndStopId(),
+//                endStop.getStopId(),
                 userType
         );
         if (fare == null || fare.getFinalFare() == null) {
@@ -180,7 +186,8 @@ public class TripService {
 
 
         // Update trip
-        trip.setEndStopId(endStop.getStopId());
+//        trip.setEndStopId(endStop.getStopId());
+        trip.setEndStopId(request.getEndStopId());
         trip.setBaseFare(fare.getBaseFare());
         trip.setDiscountedFare(fare.getFinalFare());
         trip.setStatus(TripStatus.COMPLETED);
@@ -210,7 +217,9 @@ public class TripService {
                         method
                 )
                         .deviceId(request.getDeviceId())
-                .stopId(endStop.getStopId())
+
+//                .stopId(endStop.getStopId())
+                .stopId(request.getEndStopId())
                 .recordedAt(Instant.now())
                 .build());
 
@@ -399,4 +408,19 @@ public class TripService {
     }
 
 
+    public List<TripResponse> getTripsByVehicleId(UUID vehicleId) {
+
+        if (vehicleId == null) {
+            throw new ResourceNotFoundException("VehicleId is null");
+        }
+
+        List<Trip> trips = tripRepo.findByVehicleId(vehicleId);
+        if (trips.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        return trips.stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
 }

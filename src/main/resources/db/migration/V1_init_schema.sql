@@ -28,6 +28,43 @@ CREATE TABLE trips (
                            )
 );
 
+CREATE TABLE vehicle_trips (
+                               vehicle_trip_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                               vehicle_id UUID NOT NULL REFERENCES vehicles(vehicle_id) ON DELETE CASCADE,
+                               route_id UUID NOT NULL, -- From yugo_route.routes
+                               assignment_id UUID,     -- Optional: Link to the driver/conductor assignment
+                               scheduled_start TIMESTAMPTZ,
+                               actual_start TIMESTAMPTZ NOT NULL,
+                               actual_end TIMESTAMPTZ,
+                               status VARCHAR(20) NOT NULL DEFAULT 'IN_PROGRESS' CHECK (
+                                   status IN ('SCHEDULED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'SKIPPED')
+                                   ),
+                               operator_id UUID,
+                               current_stop_id UUID,
+                               next_stop_id UUID,
+                               last_updated TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                               notes TEXT,
+                               created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Optional indexes for performance
+CREATE INDEX idx_vehicle_trips_vehicle ON vehicle_trips(vehicle_id);
+CREATE INDEX idx_vehicle_trips_route ON vehicle_trips(route_id);
+CREATE INDEX idx_vehicle_trips_status ON vehicle_trips(status);
+CREATE INDEX idx_vehicle_trips_schedule ON vehicle_trips(scheduled_start);
+CREATE INDEX IF NOT EXISTS idx_vehicle_trips_active ON vehicle_trips(vehicle_id, operator_id) WHERE status = 'IN_PROGRESS';
+CREATE INDEX IF NOT EXISTS idx_vehicle_trips_vehicle_status ON vehicle_trips(vehicle_id, status);
+CREATE INDEX IF NOT EXISTS idx_vehicle_trips_operator_status ON vehicle_trips(operator_id, status);
+
+ALTER TABLE vehicle_trips
+    ADD CONSTRAINT valid_completed_trip CHECK (
+        status != 'COMPLETED' OR actual_end IS NOT NULL
+    ),
+    ADD CONSTRAINT valid_in_progress CHECK (
+        status != 'IN_PROGRESS' OR actual_end IS NULL
+    );
+
+
 -- ========================================
 -- 2. TAP EVENTS TABLE
 -- ========================================
@@ -222,4 +259,3 @@ CREATE INDEX IF NOT EXISTS idx_operator_shifts_operator ON operator_shifts(opera
 CREATE INDEX IF NOT EXISTS idx_operator_shifts_time ON operator_shifts(start_time, end_time);
 
 CREATE INDEX IF NOT EXISTS idx_operator_shifts_status ON operator_shifts(status);
-

@@ -54,6 +54,13 @@ public class TripController {
         return tripService.endTrip(tripId, endTripRequest, userId);
     }
 
+
+    @GetMapping("/{vehicleId}")
+    @Operation(summary = "Get all trips for a specific vehicle")
+    public List<TripResponse> getTripsByVehicleId(@PathVariable UUID vehicleId){
+        return tripService.getTripsByVehicleId(vehicleId);
+    }
+
     @GetMapping("/active")
     @Operation(summary = "Get active trip for the user")
     public TripResponse getActiveTrip(@CurrentUser UUID userId) {

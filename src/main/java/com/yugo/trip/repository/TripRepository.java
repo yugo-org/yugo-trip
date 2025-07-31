@@ -24,7 +24,7 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
     // Add these new methods:
     Page<Trip> findAll(Pageable pageable);
 
-    @Query("SELECT t FROM Trip t WHERE t.status = :status AND t.lastHeartbeatAt < :threshold")
+    @Query("SELECT t FROM Trip t WHERE t.status = :status AND t.lastHeartbeat < :threshold")
     List<Trip> findAbandonedTrips(@Param("status") TripStatus status,
                                   @Param("threshold") Instant threshold);
 
@@ -35,4 +35,6 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
 
     Page<Trip> findTripsByUserId(UUID userId, Pageable pageable);
 
+    @Query("SELECT t FROM Trip t WHERE t.vehicleId = :vehicleId")
+    List<Trip> findByVehicleId(UUID vehicleId);
 }

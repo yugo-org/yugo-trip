@@ -2,14 +2,21 @@ package com.yugo.trip.controller;
 
 import com.yugo.trip.dto.assignment.AssignmentCreateDTO;
 import com.yugo.trip.dto.assignment.AssignmentDTO;
+import com.yugo.trip.dto.assignment.AssignmentDetailDTO;
 import com.yugo.trip.entity.OperatorAssignment;
+import com.yugo.trip.entity.enums.AssignmentStatus;
+import com.yugo.trip.exception.ResourceNotFoundException;
+import com.yugo.trip.repository.OperatorAssignmentRepository;
 import com.yugo.trip.service.OperatorAssignmentService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -21,6 +28,7 @@ import java.util.stream.Collectors;
 public class OperatorAssignmentController {
 
     private final OperatorAssignmentService assignmentService;
+    private final OperatorAssignmentRepository assignmentRepository;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -37,6 +45,15 @@ public class OperatorAssignmentController {
                 .collect(Collectors.toList());
     }
 
+    @GetMapping("/{operatorId}/current")
+    public AssignmentDetailDTO getAssignmentDetails(
+            @PathVariable UUID operatorId) {
+        return assignmentService.getCurrentAssignment(operatorId);
+    }
+
+
+
+
     @GetMapping("/operator/{operatorId}")
     public List<AssignmentDTO> getAssignmentsForOperator(@PathVariable UUID operatorId) {
         return assignmentService.getAssignmentsForOperator(operatorId)
@@ -44,6 +61,21 @@ public class OperatorAssignmentController {
                 .map(this::mapToDTO)
                 .collect(Collectors.toList());
     }
+
+//    @PostMapping("/{id}/force-activate-now")
+//    public ResponseEntity<String> forceActivateNow(@PathVariable UUID id) {
+//        OperatorAssignment assignment = assignmentRepository.findById(id)
+//                .orElseThrow(() -> new ResourceNotFoundException("Assignment not found"));
+//
+//        if (assignment.getStatus() != AssignmentStatus.SCHEDULED) {
+//            return ResponseEntity.badRequest().body("Assignment is not in SCHEDULED state");
+//        }
+//
+//        assignment.setStatus(AssignmentStatus.ACTIVE);
+//        assignmentRepository.save(assignment);
+//
+//        return ResponseEntity.ok("Assignment " + id + " force-activated at " + Instant.now());
+//    }
 
     private AssignmentDTO mapToDTO(OperatorAssignment assignment) {
         return AssignmentDTO.builder()

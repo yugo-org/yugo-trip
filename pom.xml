@@ -84,6 +84,11 @@
             <scope>runtime</scope>
             <optional>true</optional>
         </dependency>
+        <dependency>
+            <groupId>net.javacrumbs.shedlock</groupId>
+            <artifactId>shedlock-spring</artifactId>
+            <version>5.10.0</version> <!-- Use the latest version if possible -->
+        </dependency>
 
 
         <dependency>

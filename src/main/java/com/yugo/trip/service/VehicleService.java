@@ -1,10 +1,12 @@
 package com.yugo.trip.service;
 
-import com.yugo.trip.dto.vehicle.VehicleCreateDTO;
+
+import com.yugo.common.dto.trip.vehicle.VehicleCreateDTO;
+import com.yugo.common.dto.trip.vehicle.VehicleDTO;
+import com.yugo.common.enums.vehicle.VehicleStatus;
 import com.yugo.trip.entity.OperatorAssignment;
 import com.yugo.trip.entity.Vehicle;
 import com.yugo.trip.entity.enums.AssignmentStatus;
-import com.yugo.trip.entity.enums.VehicleStatus;
 import com.yugo.trip.exception.DuplicateResourceException;
 import com.yugo.trip.exception.ResourceNotFoundException;
 import com.yugo.trip.repository.OperatorAssignmentRepository;
@@ -87,8 +89,42 @@ public class VehicleService {
         }, pageable);
     }
 
+    public VehicleDTO getVehicleDetails(UUID vehicleId) {
+        Vehicle vehicle = vehicleRepository.findById(vehicleId)
+                .orElseThrow(() -> new ResourceNotFoundException("Vehicle not found with ID: " + vehicleId));
+
+        return mapToVehicleDTO(vehicle);
+    }
+
+    private VehicleDTO mapToVehicleDTO(Vehicle vehicle) {
+        return VehicleDTO.builder()
+                .vehicleId(vehicle.getVehicleId())
+                .registrationNumber(vehicle.getRegistrationNumber())
+                .vehicleType(vehicle.getVehicleType())
+                .fuelType(vehicle.getFuelType())
+                .model(vehicle.getModel())
+                .createdAt(vehicle.getCreatedAt())
+                .capacity(vehicle.getCapacity())
+                .status(vehicle.getStatus())
+                .build();
+    }
+
     public Vehicle getVehicleById(UUID vehicleId) {
         return vehicleRepository.findById(vehicleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Vehicle not found with ID: " + vehicleId));
+    }
+
+    public void deleteVehicle(UUID id) {
+        Vehicle vehicle = vehicleRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Vehicle not found with ID: " + id));
+
+        // Check if the vehicle has any active assignments
+        List<OperatorAssignment> activeAssignments = assignmentRepository.findActiveAssignmentsForVehicle(id);
+        if (!activeAssignments.isEmpty()) {
+            throw new IllegalStateException("Cannot delete vehicle with active assignments");
+        }
+
+        vehicleRepository.delete(vehicle);
+        log.info("Vehicle with ID {} deleted successfully", id);
     }
 }

@@ -1,10 +1,11 @@
 package com.yugo.trip.controller;
 
-import com.yugo.trip.dto.vehicle.VehicleCreateDTO;
-import com.yugo.trip.dto.vehicle.VehicleDTO;
+
+import com.yugo.common.dto.trip.vehicle.VehicleCreateDTO;
+import com.yugo.common.dto.trip.vehicle.VehicleDTO;
+import com.yugo.common.enums.vehicle.VehicleStatus;
+import com.yugo.common.enums.vehicle.VehicleType;
 import com.yugo.trip.entity.Vehicle;
-import com.yugo.trip.entity.enums.VehicleStatus;
-import com.yugo.trip.entity.enums.VehicleType;
 import com.yugo.trip.service.VehicleService;
 import com.yugo.trip.util.VehicleFilter;
 import jakarta.validation.Valid;
@@ -41,6 +42,7 @@ public class VehicleController {
     }
 
 
+
     @GetMapping
     public Page<VehicleDTO> getAllVehicles(
             @RequestParam(required = false) VehicleStatus status,
@@ -51,6 +53,15 @@ public class VehicleController {
         return vehicleService.getAllVehicles(pageable, filter)
                 .map(this::mapToDTO);
     }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteVehicle(@PathVariable String id) {
+        vehicleService.deleteVehicle(
+                UUID.fromString(id)
+        );
+    }
+
 
     @PatchMapping("/{id}/status")
     public VehicleDTO updateVehicleStatus(

@@ -12,7 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.Instant;
+import java.time.*;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -31,6 +31,7 @@ public class OperatorShiftController {
         OperatorShift shift = shiftService.createShift(dto);
         return mapToDTO(shift);
     }
+
 
     @GetMapping("/operator/{operatorId}")
     public List<ShiftDTO> getShiftsForOperator(

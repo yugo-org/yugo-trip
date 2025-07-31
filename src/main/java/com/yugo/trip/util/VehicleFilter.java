@@ -1,7 +1,7 @@
 package com.yugo.trip.util;
 
-import com.yugo.trip.entity.enums.VehicleStatus;
-import com.yugo.trip.entity.enums.VehicleType;
+import com.yugo.common.enums.vehicle.VehicleStatus;
+import com.yugo.common.enums.vehicle.VehicleType;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 

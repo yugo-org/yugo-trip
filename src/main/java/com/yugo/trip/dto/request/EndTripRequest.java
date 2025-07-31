@@ -14,4 +14,6 @@ public class EndTripRequest {
     private String method;
 
     private UUID deviceId;
+
+    private UUID endStopId; // optional, if not provided, the trip ends at the last stop of the route
 }

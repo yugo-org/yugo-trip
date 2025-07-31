@@ -3,8 +3,10 @@ package com.yugo.trip.client;
 import com.yugo.common.dto.auth.UserValidationResponse;
 import com.yugo.common.enums.Role;
 import com.yugo.common.enums.UserType;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.cloud.openfeign.FeignClient;
 import com.yugo.trip.config.FeignClientConfig;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -39,5 +41,9 @@ public interface AuthServiceClient {
             @RequestHeader("Authorization") String token,
             @RequestParam(name = "requiredRoles", required = false) List<Role> requiredRoles
     );
+
+
+    @GetMapping("/api/users/{userId}/validate")
+    Boolean validateUser(@NotNull(message = "Operator ID is required") @PathVariable UUID userId);
 
 }

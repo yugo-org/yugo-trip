@@ -1,8 +1,8 @@
 package com.yugo.trip.repository;
 
+import com.yugo.common.enums.vehicle.VehicleStatus;
+import com.yugo.common.enums.vehicle.VehicleType;
 import com.yugo.trip.entity.Vehicle;
-import com.yugo.trip.entity.enums.VehicleStatus;
-import com.yugo.trip.entity.enums.VehicleType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;

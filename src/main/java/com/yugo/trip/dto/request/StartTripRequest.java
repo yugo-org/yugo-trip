@@ -9,9 +9,6 @@ import java.util.UUID;
 @Data
 public class StartTripRequest {
     @NotNull
-    private UUID walletId;
-
-    @NotNull
     private UUID routeId;
 
 //    private UUID startStopId; //optional
@@ -24,6 +21,8 @@ public class StartTripRequest {
     private UUID deviceId;
     @NotNull
     private String token;
+
+    private UUID startStopId; //mock// optional, if not provided, the trip starts at the first stop of the route
 
 }
 
