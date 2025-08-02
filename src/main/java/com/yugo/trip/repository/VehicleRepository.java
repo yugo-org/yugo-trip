@@ -2,6 +2,7 @@ package com.yugo.trip.repository;
 
 import com.yugo.common.enums.vehicle.VehicleStatus;
 import com.yugo.common.enums.vehicle.VehicleType;
+import com.yugo.trip.entity.Trip;
 import com.yugo.trip.entity.Vehicle;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -24,4 +25,6 @@ public interface VehicleRepository extends JpaRepository<Vehicle, UUID>, JpaSpec
     List<Vehicle> findVehiclesDueForMaintenance();
 
     boolean existsByRegistrationNumber(String registrationNumber);
+
+    List<Trip> findAllByVehicleIdAndStatus(UUID vehicleId, VehicleStatus status);
 }

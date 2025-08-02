@@ -34,7 +34,7 @@ public class VehicleTripController {
         ));
     }
 
-    @GetMapping("{vehicleId}/active")
+    @GetMapping("/{vehicleId}/active")
     public ResponseEntity<?> getActiveTrip(@PathVariable UUID vehicleId) {
         VehicleTripResponse response = vehicleTripService.getActiveTrip(vehicleId);
         if (response == null || response.getTripId() == null) {
@@ -42,7 +42,7 @@ public class VehicleTripController {
         }
         return ResponseEntity.ok(response);
     }
-    @GetMapping("{vehicleId}/all")
+    @GetMapping("/{vehicleId}/all")
     public ResponseEntity<List<VehicleTripResponse>> getAllTripsByVehicleId(@PathVariable String vehicleId) {
         List<VehicleTripResponse> trips = vehicleTripService.getAllTripsByVehicleId(UUID.fromString(vehicleId));
         if (trips.isEmpty()) {

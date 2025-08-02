@@ -1,11 +1,13 @@
 package com.yugo.trip.controller;
 
 
+import com.yugo.common.dto.trip.TripUserResponse;
 import com.yugo.trip.config.security.CurrentUser;
 import com.yugo.trip.dto.request.EndTripRequest;
 import com.yugo.trip.dto.request.StartTripRequest;
 import com.yugo.trip.dto.response.TripResponse;
 import com.yugo.trip.exception.InvalidTapException;
+import com.yugo.trip.exception.TripNotFoundException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -32,11 +34,15 @@ public class TripController {
     @Operation(summary = "Start a new trip")
     @ResponseStatus(HttpStatus.CREATED)
     public TripResponse startTrip(@Valid @RequestBody StartTripRequest request,
-                                  @CurrentUser UUID userId) throws InvalidTapException {
-
-        if(getActiveTrip(userId) != null) {
-            throw new InvalidTapException("User already has an active trip. Please tap out first");
+                                  @RequestParam UUID userId) throws InvalidTapException {
+        try {
+            if(tripService.getActiveTrip(userId) != null) {
+                throw new InvalidTapException("User already has an active trip. Please tap out first");
+            }
+        } catch (TripNotFoundException e) {
+            // No active trip found, allow starting a new trip
         }
+        System.out.println("Starting trip for user: " + userId);
         return tripService.startTrip(request, userId);
     }
 
@@ -63,7 +69,7 @@ public class TripController {
 
     @GetMapping("/active")
     @Operation(summary = "Get active trip for the user")
-    public TripResponse getActiveTrip(@CurrentUser UUID userId) {
+    public TripResponse getActiveTrip(@RequestParam UUID userId) {
         return tripService.getActiveTrip(userId);
     }
 
@@ -94,6 +100,25 @@ public class TripController {
     )
     public Page<TripResponse> getTripsByUserId(@RequestParam UUID userId, Pageable pageable) {
         return tripService.getTripsByUserId(userId, pageable);
+    }
+
+
+    @GetMapping("/users/{vehicleId}/active")
+    @Operation(
+            summary = "Get all passengers' active trips for a specific vehicle",
+            description = "Retrieves all active trips for passengers associated with a specific vehicle by its ID"
+    )
+    public List<TripUserResponse> getActiveTripsByVehicleId(@PathVariable String vehicleId) {
+        return tripService.getAllActiveTripUsersByVehicleId(vehicleId);
+    }
+
+    @GetMapping("/users/{vehicleId}")
+    @Operation(
+            summary = "Get all passengers' trips for a specific vehicle",
+            description = "Retrieves all trips for passengers associated with a specific vehicle by its ID"
+    )
+    public List<TripUserResponse> getAllTripsByVehicleId(@PathVariable String vehicleId) {
+        return tripService.getAllTripUsersByVehicleId(vehicleId);
     }
 
 

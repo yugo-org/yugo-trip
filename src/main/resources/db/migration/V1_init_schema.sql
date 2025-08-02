@@ -8,7 +8,7 @@ CREATE EXTENSION IF NOT EXISTS "postgis";
 CREATE TABLE trips (
                        trip_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                        user_id UUID NOT NULL,                   -- FK to yugo_auth.users
-                       wallet_id UUID NOT NULL,                 -- FK to yugo_wallet.wallets
+                       wallet_id UUID,                 -- FK to yugo_wallet.wallets
                        route_id UUID NOT NULL,                  -- FK to yugo_route.routes
                        vehicle_id UUID,                         -- Reserved for smart tracking
                        start_stop_id UUID NOT NULL,             -- FK to yugo_route.stops

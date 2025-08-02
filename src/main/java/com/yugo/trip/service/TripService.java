@@ -1,9 +1,14 @@
 package com.yugo.trip.service;
 
+import com.yugo.common.dto.auth.UserResponse;
 import com.yugo.common.dto.route.RouteStopResponse;
+import com.yugo.common.dto.token.device.TapDeviceDTO;
+import com.yugo.common.dto.trip.TripUserResponse;
 import com.yugo.common.dto.wallet.WalletDTO;
+import com.yugo.common.enums.TripStatus;
 import com.yugo.common.enums.UserType;
 import com.yugo.common.dto.token.TokenRequest;
+import com.yugo.common.enums.vehicle.VehicleTripStatus;
 import com.yugo.trip.client.AuthServiceClient;
 import com.yugo.trip.client.TokenServiceClient;
 import com.yugo.trip.client.WalletServiceClient;
@@ -14,7 +19,6 @@ import com.yugo.trip.entity.*;
 import com.yugo.trip.exception.*;
 import com.yugo.trip.entity.enums.*;
 import com.yugo.trip.repository.*;
-import com.yugo.common.dto.route.StopResponse;
 import com.yugo.common.dto.route.FareCalculation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
@@ -22,6 +26,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.crossstore.ChangeSetPersister;
 import org.springframework.data.domain.Page;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import org.springframework.data.domain.Pageable;
@@ -49,6 +54,8 @@ public class TripService {
     private final TripEventPublisher eventPublisher;
     private final RouteServiceClient routeClient;
     private final TokenServiceClient tokenClient;
+//    private final VehicleRepository vehicleRepository;
+    private final VehicleTripRepository vehicleTripRepo;
 
 
 
@@ -62,8 +69,16 @@ public class TripService {
             throw new InvalidUserException("UserId is null");
         }
 
+        TapDeviceDTO tapDeviceDTO = tokenClient.getDeviceByDeviceId(request.getDeviceId());
+
+        if (tapDeviceDTO == null || !tapDeviceDTO.isActive()) {
+            throw new InvalidTapException("Invalid or inactive tap device");
+        }
+
+
         // Get Authorization header from current HTTP request
         String authHeader = extractBearerToken();
+        System.out.println("reached startTrip method with userId: " + userId);
 
 
         // Validate user with authHeader
@@ -76,15 +91,14 @@ public class TripService {
             throw new InvalidTripStateException("User has an active trip");
         }
 
-//        StopResponse nearestStop = routeClient.getNearestStop(
-//                request.getLat(), request.getLon(), request.getRouteId());
-
-        WalletDTO walletDTO = walletClient.getWallet(userId);
+        // Validate wallet
+//        WalletDTO walletDTO = walletClient.getWallet(userId);
 
         Trip trip = Trip.builder()
                 .userId(userId)
-                .walletId(walletDTO.getId())
+//                .walletId(walletDTO.getId())
                 .routeId(request.getRouteId())
+                .vehicleId(tapDeviceDTO.getVehicleId())
 //                .startStopId(nearestStop.getStopId())
                 .startStopId(request.getStartStopId())
                 .status(TripStatus.STARTED)
@@ -103,7 +117,7 @@ public class TripService {
         }
         if (method == TapMethod.NFC) {
             // Validate device
-            var device = tokenClient.getDevice(request.getDeviceId());
+            var device = tokenClient.getDeviceByDeviceId(request.getDeviceId());
             if (!device.isActive()) {
                 throw new InvalidTapException("Inactive or invalid NFC tap device");
             }
@@ -132,6 +146,7 @@ public class TripService {
                 .type(TapType.IN)
                 .method(method)
                 .deviceId(request.getDeviceId())
+
 //                .stopId(nearestStop.getStopId())
                 .stopId(request.getStartStopId())
                 .recordedAt(Instant.now())
@@ -421,6 +436,123 @@ public class TripService {
 
         return trips.stream()
                 .map(this::mapToResponse)
+                .toList();
+    }
+
+    public List<TripUserResponse> getAllActiveTripUsersByVehicleId(String id) {
+
+        if (id == null) {
+            throw new ResourceNotFoundException("Id is null");
+        }
+        UUID uuid = UUID.fromString(id);
+
+
+          TapDeviceDTO device = tokenClient.getDevicesByVehicleId(uuid);
+
+        System.out.println("Device fetched: " + device.getDeviceName());
+          if (device == null) {
+                throw new ResourceNotFoundException("Device not found for vehicle ID: " + id);
+       }
+        if (device == null || !device.isActive()) {
+            throw new ResourceNotFoundException("Device not found or inactive");
+        }
+
+        List<Trip> activeTrips = tripRepo.findAllByVehicleIdAndStatus(uuid, TripStatus.STARTED);
+
+        System.out.println(
+                "Active trips for vehicle ID " + device.getVehicleId() + ": " + activeTrips.size()
+        );
+
+        if (activeTrips.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        // Extract userIds from trips
+        List<UUID> userIds = activeTrips.stream()
+                .map(Trip::getUserId)
+                .toList();
+
+        System.out.println(
+                "User IDs extracted from active trips: " + userIds.size()
+        );
+
+        // Fetch user details for all userIds
+        List<UserResponse> users = authClient.getUserDetails(
+                userIds
+        );
+
+        System.out.println(
+                "User details fetched for user IDs: " + users.size()
+        );
+
+        // Map userId to UserResponse for quick lookup
+        Map<UUID, UserResponse> userMap = users.stream()
+                .collect(java.util.stream.Collectors.toMap(UserResponse::getId, u -> u));
+
+        // Map each trip to TripUserResponse
+        return activeTrips.stream()
+                .map(trip -> {
+                    UserResponse user = userMap.get(trip.getUserId());
+                    return TripUserResponse.builder()
+                            .tripId(trip.getId().toString())
+                            .user(user)
+                            .fare(trip.getDiscountedFare() != null ? trip.getDiscountedFare().toString() : null)
+                            .status(trip.getStatus())
+                            .startTime(trip.getStartedAt())
+                            .endTime(trip.getCompletedAt())
+                            .startStopName(null) // You can fetch stop name if needed
+                            .endStopName(null)   // You can fetch stop name if needed
+                            .build();
+                })
+                .toList();
+    }
+
+    public List<TripUserResponse> getAllTripUsersByVehicleId(String id) {
+        if (id == null) {
+            throw new ResourceNotFoundException("Vehicle ID is null");
+        }
+
+        UUID deviceIdUUID = UUID.fromString(id);
+
+        TapDeviceDTO device = tokenClient.getDevicesByVehicleId(deviceIdUUID);
+        if (device == null || !device.isActive()) {
+            throw new ResourceNotFoundException("Device not found or inactive");
+        }
+
+        List<Trip> trips = tripRepo.findByVehicleId(device.getVehicleId());
+        if (trips.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        // Extract userIds from trips
+        List<UUID> userIds = trips.stream()
+                .map(Trip::getUserId)
+                .toList();
+
+        // Fetch user details for all userIds
+        List<UserResponse> users = authClient.getUserDetails(
+                userIds
+        );
+
+        // Map userId to UserResponse for quick lookup
+        Map<UUID, UserResponse> userMap = users.stream()
+                .collect(java.util.stream.Collectors.toMap(UserResponse::getId, u -> u));
+
+        // Map each trip to TripUserResponse
+        return trips.stream()
+                .map(trip -> {
+                    UserResponse user = userMap.get(trip.getUserId());
+                    return TripUserResponse.builder()
+                            .tripId(trip.getId().toString())
+                            .user(user)
+                            .fare(trip.getDiscountedFare() != null ? trip.getDiscountedFare().toString() : null)
+                            .status(trip.getStatus())
+                            .startTime(trip.getStartedAt())
+                            .endTime(trip.getCompletedAt())
+                            .startStopName(null) // You can fetch stop name if needed
+                            .endStopName(null)   // You can fetch stop name if needed
+                            .build();
+                })
                 .toList();
     }
 }

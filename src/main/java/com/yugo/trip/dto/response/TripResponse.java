@@ -11,6 +11,7 @@ import java.util.UUID;
 @Builder
 public class TripResponse {
     private UUID tripId;
+    private UUID deviceId;
     private String status;
     private BigDecimal baseFare;
     private BigDecimal discountedFare;

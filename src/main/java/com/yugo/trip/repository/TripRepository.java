@@ -1,9 +1,7 @@
 package com.yugo.trip.repository;
 
-import com.yugo.trip.dto.response.TripResponse;
-import com.yugo.trip.entity.TapEvent;
+import com.yugo.common.enums.TripStatus;
 import com.yugo.trip.entity.Trip;
-import com.yugo.trip.entity.enums.TripStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -11,7 +9,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import java.net.ContentHandler;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -37,4 +34,10 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
 
     @Query("SELECT t FROM Trip t WHERE t.vehicleId = :vehicleId")
     List<Trip> findByVehicleId(UUID vehicleId);
+
+    @Query("SELECT t FROM Trip t WHERE t.vehicleId = :deviceId AND t.status = :tripStatus")
+    List<Trip> findAllByDeviceIdAndStatus(UUID deviceId, TripStatus tripStatus);
+
+    @Query("SELECT t FROM Trip t WHERE t.vehicleId = :vehicleId AND t.status = :status")
+    List<Trip> findAllByVehicleIdAndStatus(UUID vehicleId, TripStatus status);
 }

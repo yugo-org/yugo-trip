@@ -1,5 +1,6 @@
 package com.yugo.trip.client;
 
+import com.yugo.common.dto.auth.UserResponse;
 import com.yugo.common.dto.auth.UserValidationResponse;
 import com.yugo.common.enums.Role;
 import com.yugo.common.enums.UserType;
@@ -36,6 +37,11 @@ public interface AuthServiceClient {
 
     );
 
+    @GetMapping("/api/users/{userId}")
+    ResponseEntity<UserResponse> getUserDetails(
+            @PathVariable("userId") UUID userId
+    );
+
     @GetMapping("/api/auth/validate")
     UserValidationResponse validateToken(
             @RequestHeader("Authorization") String token,
@@ -46,4 +52,6 @@ public interface AuthServiceClient {
     @GetMapping("/api/users/{userId}/validate")
     Boolean validateUser(@NotNull(message = "Operator ID is required") @PathVariable UUID userId);
 
+    @GetMapping("/api/users/ids")
+    List<UserResponse> getUserDetails(@RequestParam("userIds") List<UUID> userIds);
 }

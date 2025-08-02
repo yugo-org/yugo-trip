@@ -1,14 +1,13 @@
 package com.yugo.trip.entity;
 
+import com.yugo.common.enums.TripStatus;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
-import com.yugo.trip.entity.enums.TripStatus;
 
 @Entity
 @Table(name = "trips")
@@ -25,7 +24,7 @@ public class Trip {
     @Column(nullable = false)
     private UUID userId;
 
-    @Column(nullable = false)
+    @Column(nullable = true)
     private UUID walletId;
 
     @Column(nullable = false)

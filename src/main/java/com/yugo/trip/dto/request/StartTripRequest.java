@@ -11,7 +11,6 @@ public class StartTripRequest {
     @NotNull
     private UUID routeId;
 
-//    private UUID startStopId; //optional
 
     @NotNull
     private String method; // NFC/QR

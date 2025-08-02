@@ -89,6 +89,10 @@
             <artifactId>shedlock-spring</artifactId>
             <version>5.10.0</version> <!-- Use the latest version if possible -->
         </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.datatype</groupId>
+            <artifactId>jackson-datatype-jsr310</artifactId>
+        </dependency>
 
 
         <dependency>

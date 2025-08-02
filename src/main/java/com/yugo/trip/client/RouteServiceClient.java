@@ -3,7 +3,7 @@ package com.yugo.trip.client;
 import com.yugo.common.dto.route.FareCalculation;
 import com.yugo.common.dto.route.RouteStopResponse;
 import com.yugo.common.dto.route.RouteWithStopsResponse;
-import com.yugo.common.dto.route.StopResponse;
+import com.yugo.common.dto.route.StopDTO;
 import com.yugo.common.enums.UserType;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.cloud.openfeign.FeignClient;
@@ -18,7 +18,7 @@ import java.util.UUID;
 public interface RouteServiceClient {
 
     @GetMapping("/api/stops/nearest")
-    StopResponse getNearestStop(
+    StopDTO getNearestStop(
             @RequestParam double lat,
             @RequestParam double lon,
             @RequestParam(required = false) UUID routeId

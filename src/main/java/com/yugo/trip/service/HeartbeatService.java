@@ -1,11 +1,8 @@
 package com.yugo.trip.service;
+import com.yugo.common.enums.TripStatus;
 import com.yugo.trip.entity.Trip;
-import com.yugo.trip.entity.enums.AuditAction;
-import com.yugo.trip.entity.enums.TripStatus;
-import com.yugo.trip.entity.TripAuditLog;
 import com.yugo.trip.repository.TripAuditLogRepository;
 import com.yugo.trip.repository.TripRepository;
-import com.yugo.trip.service.TripEventPublisher;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -14,7 +11,6 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
