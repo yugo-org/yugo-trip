@@ -1,6 +1,4 @@
--- Enable Extensions
-CREATE EXTENSION IF NOT EXISTS "pgcrypto";
-CREATE EXTENSION IF NOT EXISTS "postgis";
+-- Extensions are created by the centralized database bootstrap.
 
 -- ========================================
 -- 1. TRIPS TABLE
@@ -30,7 +28,7 @@ CREATE TABLE trips (
 
 CREATE TABLE vehicle_trips (
                                vehicle_trip_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-                               vehicle_id UUID NOT NULL REFERENCES vehicles(vehicle_id) ON DELETE CASCADE,
+                               vehicle_id UUID NOT NULL,
                                route_id UUID NOT NULL, -- From yugo_route.routes
                                assignment_id UUID,     -- Optional: Link to the driver/conductor assignment
                                scheduled_start TIMESTAMPTZ,
@@ -139,6 +137,10 @@ CREATE TABLE vehicles (
                           updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
     -- Do NOT add FK to operator_assignments here, use app-level linkage
 );
+
+ALTER TABLE vehicle_trips
+    ADD CONSTRAINT fk_vehicle_trips_vehicle
+        FOREIGN KEY (vehicle_id) REFERENCES vehicles(vehicle_id) ON DELETE CASCADE;
 -- ========================
 -- OPERATOR ASSIGNMENTS TABLE
 -- ========================
