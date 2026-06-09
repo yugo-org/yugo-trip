@@ -11,9 +11,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 public class YugoTripApplication {
 
     public static void main(String[] args) {
-        SpringApplication application = new SpringApplication(YugoTripApplication.class);
-        application.addInitializers(new DotEnvInitializer());
-        application.run(args);
+        SpringApplication.run(YugoTripApplication.class, args);
     }
 
 }
