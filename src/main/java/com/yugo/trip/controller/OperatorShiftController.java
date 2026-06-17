@@ -18,7 +18,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 @RestController
-@RequestMapping("/api/operator-shifts")
+@RequestMapping("/api/v1/operator-shifts")
 @RequiredArgsConstructor
 @Validated
 public class OperatorShiftController {

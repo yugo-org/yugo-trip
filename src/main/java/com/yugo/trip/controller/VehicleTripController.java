@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/vehicle-trips")
+@RequestMapping("/api/v1/vehicle-trips")
 @RequiredArgsConstructor
 public class VehicleTripController {
     private final VehicleTripService vehicleTripService;

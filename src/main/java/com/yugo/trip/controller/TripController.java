@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/trips")
+@RequestMapping("/api/v1/trips")
 @Tag(name = "Trip Management")
 @RequiredArgsConstructor
 public class TripController {

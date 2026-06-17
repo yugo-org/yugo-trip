@@ -22,7 +22,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 @RestController
-@RequestMapping("/api/operator-assignments")
+@RequestMapping("/api/v1/operator-assignments")
 @RequiredArgsConstructor
 @Validated
 public class OperatorAssignmentController {
