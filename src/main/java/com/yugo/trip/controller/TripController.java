@@ -34,7 +34,7 @@ public class TripController {
     @Operation(summary = "Start a new trip")
     @ResponseStatus(HttpStatus.CREATED)
     public TripResponse startTrip(@Valid @RequestBody StartTripRequest request,
-                                  @RequestParam UUID userId) throws InvalidTapException {
+                                  @RequestHeader("X-User-Id") UUID userId) throws InvalidTapException {
         try {
             if(tripService.getActiveTrip(userId) != null) {
                 throw new InvalidTapException("User already has an active trip. Please tap out first");
@@ -42,7 +42,6 @@ public class TripController {
         } catch (TripNotFoundException e) {
             // No active trip found, allow starting a new trip
         }
-        System.out.println("Starting trip for user: " + userId);
         return tripService.startTrip(request, userId);
     }
 
@@ -52,7 +51,7 @@ public class TripController {
     public TripResponse endTrip(
             @PathVariable UUID tripId,
             @Valid @RequestBody EndTripRequest endTripRequest,
-            @RequestHeader("X-User-ID") UUID userId) throws InvalidTapException {
+            @RequestHeader("X-User-Id") UUID userId) throws InvalidTapException {
         if (getActiveTrip(userId) == null) {
             throw new InvalidTapException("No active trip found for the user. Please start a trip first.");
         }
@@ -69,7 +68,7 @@ public class TripController {
 
     @GetMapping("/active")
     @Operation(summary = "Get active trip for the user")
-    public TripResponse getActiveTrip(@RequestParam UUID userId) {
+    public TripResponse getActiveTrip(@RequestHeader("X-User-Id") UUID userId) {
         return tripService.getActiveTrip(userId);
     }
 
@@ -98,7 +97,7 @@ public class TripController {
             summary = "Get trips by user ID",
             description = "Retrieves all trips associated with a specific user ID."
     )
-    public Page<TripResponse> getTripsByUserId(@RequestParam UUID userId, Pageable pageable) {
+    public Page<TripResponse> getTripsByUserId(@RequestHeader("X-User-Id") UUID userId, Pageable pageable) {
         return tripService.getTripsByUserId(userId, pageable);
     }
 
