@@ -4,6 +4,7 @@ import com.yugo.trip.dto.shift.ShiftCreateDTO;
 import com.yugo.trip.dto.shift.ShiftDTO;
 import com.yugo.trip.entity.OperatorShift;
 import com.yugo.trip.service.OperatorShiftService;
+import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.PastOrPresent;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+@Hidden
 @RestController
 @RequestMapping("/api/v1/operator-shifts")
 @RequiredArgsConstructor

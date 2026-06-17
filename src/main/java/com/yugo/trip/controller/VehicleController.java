@@ -8,6 +8,7 @@ import com.yugo.common.enums.vehicle.VehicleType;
 import com.yugo.trip.entity.Vehicle;
 import com.yugo.trip.service.VehicleService;
 import com.yugo.trip.util.VehicleFilter;
+import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
+@Hidden
 @RestController
 @RequestMapping("/api/v1/vehicles")
 @RequiredArgsConstructor

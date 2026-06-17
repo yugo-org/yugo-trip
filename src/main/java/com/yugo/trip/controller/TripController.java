@@ -9,6 +9,7 @@ import com.yugo.trip.dto.response.TripResponse;
 import com.yugo.trip.exception.InvalidTapException;
 import com.yugo.trip.exception.TripNotFoundException;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -24,14 +25,18 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/trips")
-@Tag(name = "Trip Management")
+@Tag(name = "Trips", description = "Passenger tap-in/tap-out and trip history. Requires authentication (PASSENGER role).")
 @RequiredArgsConstructor
 public class TripController {
 
     private final TripService tripService;
 
     @PostMapping("/start")
-    @Operation(summary = "Start a new trip")
+    @Operation(
+        summary = "Tap in — start a trip",
+        description = "Passenger taps NFC card at bus stop to begin a trip. Requires active wallet with sufficient balance. Only one active trip allowed at a time.",
+        security = @SecurityRequirement(name = "bearerAuth")
+    )
     @ResponseStatus(HttpStatus.CREATED)
     public TripResponse startTrip(@Valid @RequestBody StartTripRequest request,
                                   @RequestHeader("X-User-Id") UUID userId) throws InvalidTapException {
@@ -47,7 +52,11 @@ public class TripController {
 
 
     @PostMapping("/{tripId}/end")
-    @Operation(summary = "End an ongoing trip")
+    @Operation(
+        summary = "Tap out — end a trip",
+        description = "Passenger taps out at destination stop. Calculates fare based on distance and deducts from wallet. Trip must be active.",
+        security = @SecurityRequirement(name = "bearerAuth")
+    )
     public TripResponse endTrip(
             @PathVariable UUID tripId,
             @Valid @RequestBody EndTripRequest endTripRequest,
@@ -61,32 +70,30 @@ public class TripController {
 
 
     @GetMapping("/{vehicleId}")
-    @Operation(summary = "Get all trips for a specific vehicle")
+    @Operation(hidden = true)
     public List<TripResponse> getTripsByVehicleId(@PathVariable UUID vehicleId){
         return tripService.getTripsByVehicleId(vehicleId);
     }
 
     @GetMapping("/active")
-    @Operation(summary = "Get active trip for the user")
+    @Operation(
+        summary = "Get current active trip",
+        description = "Returns the passenger's currently active trip, if any. Use to check tap-in status.",
+        security = @SecurityRequirement(name = "bearerAuth")
+    )
     public TripResponse getActiveTrip(@RequestHeader("X-User-Id") UUID userId) {
         return tripService.getActiveTrip(userId);
     }
 
     @GetMapping
-    @Operation(
-            summary = "Get all trips for all of the users",
-            description = "Retrieves all trips associated with the current user."
-    )
+    @Operation(hidden = true)
     @PreAuthorize("hasRole('ADMIN')")
     public Page<TripResponse> getAllTrips(Pageable pageable) {
         return tripService.getAllTrips(pageable);
     }
 
     @GetMapping("/active/all")
-    @Operation(
-            summary = "Get all active trips",
-            description = "Retrieves all active trips across all users."
-    )
+    @Operation(hidden = true)
     @PreAuthorize("hasRole('ADMIN')")
     public List<TripResponse> getAllActiveTrips() {
         return tripService.getAllActiveTrips();
@@ -94,8 +101,9 @@ public class TripController {
 
     @GetMapping("/user")
     @Operation(
-            summary = "Get trips by user ID",
-            description = "Retrieves all trips associated with a specific user ID."
+        summary = "Get trip history",
+        description = "Returns paginated trip history for the authenticated passenger. Sorted by most recent first.",
+        security = @SecurityRequirement(name = "bearerAuth")
     )
     public Page<TripResponse> getTripsByUserId(@RequestHeader("X-User-Id") UUID userId, Pageable pageable) {
         return tripService.getTripsByUserId(userId, pageable);
@@ -103,19 +111,13 @@ public class TripController {
 
 
     @GetMapping("/users/{vehicleId}/active")
-    @Operation(
-            summary = "Get all passengers' active trips for a specific vehicle",
-            description = "Retrieves all active trips for passengers associated with a specific vehicle by its ID"
-    )
+    @Operation(hidden = true)
     public List<TripUserResponse> getActiveTripsByVehicleId(@PathVariable String vehicleId) {
         return tripService.getAllActiveTripUsersByVehicleId(vehicleId);
     }
 
     @GetMapping("/users/{vehicleId}")
-    @Operation(
-            summary = "Get all passengers' trips for a specific vehicle",
-            description = "Retrieves all trips for passengers associated with a specific vehicle by its ID"
-    )
+    @Operation(hidden = true)
     public List<TripUserResponse> getAllTripsByVehicleId(@PathVariable String vehicleId) {
         return tripService.getAllTripUsersByVehicleId(vehicleId);
     }

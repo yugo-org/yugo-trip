@@ -8,6 +8,7 @@ import com.yugo.trip.entity.enums.AssignmentStatus;
 import com.yugo.trip.exception.ResourceNotFoundException;
 import com.yugo.trip.repository.OperatorAssignmentRepository;
 import com.yugo.trip.service.OperatorAssignmentService;
+import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+@Hidden
 @RestController
 @RequestMapping("/api/v1/operator-assignments")
 @RequiredArgsConstructor
