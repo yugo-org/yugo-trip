@@ -8,7 +8,9 @@ import com.yugo.common.enums.vehicle.VehicleType;
 import com.yugo.trip.entity.Vehicle;
 import com.yugo.trip.service.VehicleService;
 import com.yugo.trip.util.VehicleFilter;
-import io.swagger.v3.oas.annotations.Hidden;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
@@ -21,23 +23,25 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
-@Hidden
 @RestController
 @RequestMapping("/api/v1/vehicles")
 @RequiredArgsConstructor
 @Validated
+@Tag(name = "Vehicles (Admin)", description = "Vehicle fleet management. ADMIN only.")
 public class VehicleController {
 
     private final VehicleService vehicleService;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Register a vehicle", description = "Adds a new bus/vehicle to the fleet. ADMIN only.", security = @SecurityRequirement(name = "bearerAuth"))
     public VehicleDTO createVehicle(@Valid @RequestBody VehicleCreateDTO dto) {
         Vehicle vehicle = vehicleService.createVehicle(dto);
         return mapToDTO(vehicle);
     }
 
     @GetMapping("/{id}")
+    @Operation(summary = "Get vehicle by ID", security = @SecurityRequirement(name = "bearerAuth"))
     public VehicleDTO getVehicle(@PathVariable UUID id) {
         Vehicle vehicle = vehicleService.getVehicleById(id);
         return mapToDTO(vehicle);
@@ -46,6 +50,7 @@ public class VehicleController {
 
 
     @GetMapping
+    @Operation(summary = "List all vehicles", description = "Filterable by status and type. ADMIN only.", security = @SecurityRequirement(name = "bearerAuth"))
     public Page<VehicleDTO> getAllVehicles(
             @RequestParam(required = false) VehicleStatus status,
             @RequestParam(required = false) VehicleType vehicleType,
@@ -58,6 +63,7 @@ public class VehicleController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Delete vehicle", security = @SecurityRequirement(name = "bearerAuth"))
     public void deleteVehicle(@PathVariable String id) {
         vehicleService.deleteVehicle(
                 UUID.fromString(id)
@@ -66,6 +72,7 @@ public class VehicleController {
 
 
     @PatchMapping("/{id}/status")
+    @Operation(summary = "Update vehicle status", description = "Set vehicle as ACTIVE, INACTIVE, or MAINTENANCE. ADMIN only.", security = @SecurityRequirement(name = "bearerAuth"))
     public VehicleDTO updateVehicleStatus(
             @PathVariable UUID id,
             @RequestParam @NotNull VehicleStatus status) {

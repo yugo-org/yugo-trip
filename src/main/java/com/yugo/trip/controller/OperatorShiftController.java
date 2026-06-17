@@ -4,7 +4,9 @@ import com.yugo.trip.dto.shift.ShiftCreateDTO;
 import com.yugo.trip.dto.shift.ShiftDTO;
 import com.yugo.trip.entity.OperatorShift;
 import com.yugo.trip.service.OperatorShiftService;
-import io.swagger.v3.oas.annotations.Hidden;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.PastOrPresent;
@@ -18,17 +20,18 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-@Hidden
 @RestController
 @RequestMapping("/api/v1/operator-shifts")
 @RequiredArgsConstructor
 @Validated
+@Tag(name = "Operator Shifts (Admin)", description = "Manage bus operator working shifts. ADMIN only.")
 public class OperatorShiftController {
 
     private final OperatorShiftService shiftService;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Create operator shift", description = "Schedules a work shift for a bus operator. ADMIN only.", security = @SecurityRequirement(name = "bearerAuth"))
     public ShiftDTO createShift(@Valid @RequestBody ShiftCreateDTO dto) {
         OperatorShift shift = shiftService.createShift(dto);
         return mapToDTO(shift);
@@ -36,6 +39,7 @@ public class OperatorShiftController {
 
 
     @GetMapping("/operator/{operatorId}")
+    @Operation(summary = "Get shifts for operator", description = "Returns shifts for a given operator, optionally filtered by date range. ADMIN only.", security = @SecurityRequirement(name = "bearerAuth"))
     public List<ShiftDTO> getShiftsForOperator(
             @PathVariable UUID operatorId,
             @RequestParam(required = false) @PastOrPresent Instant from,

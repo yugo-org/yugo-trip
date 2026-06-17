@@ -86,14 +86,14 @@ public class TripController {
     }
 
     @GetMapping
-    @Operation(hidden = true)
+    @Operation(summary = "List all trips", description = "Returns paginated trip history across all passengers. ADMIN only.", security = @io.swagger.v3.oas.annotations.security.SecurityRequirement(name = "bearerAuth"))
     @PreAuthorize("hasRole('ADMIN')")
     public Page<TripResponse> getAllTrips(Pageable pageable) {
         return tripService.getAllTrips(pageable);
     }
 
     @GetMapping("/active/all")
-    @Operation(hidden = true)
+    @Operation(summary = "List all active trips", description = "Returns currently active trips across all passengers. ADMIN only.", security = @io.swagger.v3.oas.annotations.security.SecurityRequirement(name = "bearerAuth"))
     @PreAuthorize("hasRole('ADMIN')")
     public List<TripResponse> getAllActiveTrips() {
         return tripService.getAllActiveTrips();
