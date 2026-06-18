@@ -24,34 +24,34 @@ import java.util.UUID;
 )
 @Component
 public interface AuthServiceClient {
-    @GetMapping("/api/users/{userId}/validate")
+    @GetMapping("/api/v1/users/{userId}/validate")
     boolean validateUser(
             @PathVariable ("userId") UUID userId,
             @RequestHeader("Authorization") String authorizationHeader
     );
 
-    @GetMapping("/api/users/{userId}/type")
+    @GetMapping("/api/v1/users/{userId}/type")
     UserType getUserType(
             @PathVariable("userId") UUID userId,
             @RequestHeader("Authorization") String token
 
     );
 
-    @GetMapping("/api/users/{userId}")
+    @GetMapping("/api/v1/users/{userId}")
     ResponseEntity<UserResponse> getUserDetails(
             @PathVariable("userId") UUID userId
     );
 
-    @GetMapping("/api/auth/validate")
+    @GetMapping("/api/v1/auth/validate")
     UserValidationResponse validateToken(
             @RequestHeader("Authorization") String token,
             @RequestParam(name = "requiredRoles", required = false) List<Role> requiredRoles
     );
 
 
-    @GetMapping("/api/users/{userId}/validate")
+    @GetMapping("/api/v1/users/{userId}/validate")
     Boolean validateUser(@NotNull(message = "Operator ID is required") @PathVariable UUID userId);
 
-    @GetMapping("/api/users/ids")
+    @GetMapping("/api/v1/users/ids")
     List<UserResponse> getUserDetails(@RequestParam("userIds") List<UUID> userIds);
 }
