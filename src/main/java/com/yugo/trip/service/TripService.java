@@ -116,17 +116,15 @@ public class TripService {
             throw new InvalidTapException("Unknown tap method: " + request.getMethod());
         }
         if (method == TapMethod.NFC) {
-            // Validate device
-            var device = tokenClient.getDeviceByDeviceId(request.getDeviceId());
-            if (!device.isActive()) {
+            // tapDeviceDTO already fetched and validated above
+            if (!tapDeviceDTO.isActive()) {
                 throw new InvalidTapException("Inactive or invalid NFC tap device");
             }
 
-            // Validate token from mobile
             var validationResult = tokenClient.validateToken(
                     TokenRequest.builder()
-                        .token(request.getToken())       // you may need to add token field to StartTripRequest
-                        .deviceId(request.getDeviceId())
+                        .token(request.getToken())
+                        .deviceId(tapDeviceDTO.getId())
                         .userId(userId.toString())
                         .build());
 
@@ -135,8 +133,8 @@ public class TripService {
             }
         }
 
-        if (request.getDeviceId() == null || request.getDeviceId().toString().isBlank()) {
-            throw new IllegalArgumentException("deviceId is required ");
+        if (request.getDeviceId() == null || request.getDeviceId().isBlank()) {
+            throw new IllegalArgumentException("deviceId is required");
         }
 
 
@@ -145,9 +143,7 @@ public class TripService {
                 .tripId(trip.getId())
                 .type(TapType.IN)
                 .method(method)
-                .deviceId(request.getDeviceId())
-
-//                .stopId(nearestStop.getStopId())
+                .deviceId(tapDeviceDTO.getId())
                 .stopId(request.getStartStopId())
                 .recordedAt(Instant.now())
                 .metadata(Map.of(

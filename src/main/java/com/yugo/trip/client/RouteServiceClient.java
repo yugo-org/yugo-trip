@@ -32,9 +32,9 @@ public interface RouteServiceClient {
             @RequestParam UserType userType
     );
 
-    @GetMapping("api/routes/{routeId}/stops")
+    @GetMapping("/api/routes/{routeId}/stops")
     RouteStopResponse getRouteStops(
-            @RequestParam UUID routeId
+            @PathVariable UUID routeId
     );
 
 

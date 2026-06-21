@@ -1,6 +1,7 @@
 package com.yugo.trip.dto.request;
 
 
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
@@ -11,17 +12,15 @@ public class StartTripRequest {
     @NotNull
     private UUID routeId;
 
-
-    @NotNull
+    @NotBlank
     private String method; // NFC/QR
     private double lat;
-    private  double lon;
-    @NotNull
-    private UUID deviceId;
-    @NotNull
+    private double lon;
+    @NotBlank
+    private String deviceId; // matches TapDevice.deviceId (String identifier, e.g. "conductor-001")
+    @NotBlank
     private String token;
 
-    private UUID startStopId; //mock// optional, if not provided, the trip starts at the first stop of the route
-
+    private UUID startStopId; // optional, defaults to first stop of route
 }
 

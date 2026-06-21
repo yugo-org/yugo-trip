@@ -61,10 +61,11 @@ public class TripController {
             @PathVariable UUID tripId,
             @Valid @RequestBody EndTripRequest endTripRequest,
             @RequestHeader("X-User-Id") UUID userId) throws InvalidTapException {
-        if (getActiveTrip(userId) == null) {
-            throw new InvalidTapException("No active trip found for the user. Please start a trip first.");
+        try {
+            tripService.getActiveTrip(userId);
+        } catch (TripNotFoundException e) {
+            throw new InvalidTapException("No active trip found. Please start a trip first.");
         }
-
         return tripService.endTrip(tripId, endTripRequest, userId);
     }
 

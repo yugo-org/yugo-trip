@@ -34,7 +34,7 @@ public interface TokenServiceClient {
     TapDeviceDTO getDevicesByVehicleId(@PathVariable UUID vehicleId);
 
     @GetMapping("/api/devices/device/{deviceId}")
-    TapDeviceDTO getDeviceByDeviceId(@PathVariable UUID deviceId);
+    TapDeviceDTO getDeviceByDeviceId(@PathVariable String deviceId);
 
 
 }
