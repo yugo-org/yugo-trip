@@ -17,14 +17,14 @@ import java.util.UUID;
 @FeignClient(name = "yugo-route", url = "${external.services.route.url}")
 public interface RouteServiceClient {
 
-    @GetMapping("/api/stops/nearest")
+    @GetMapping("/api/v1/stops/nearest")
     StopDTO getNearestStop(
             @RequestParam double lat,
             @RequestParam double lon,
             @RequestParam(required = false) UUID routeId
     );
 
-    @GetMapping("/api/fares/calculate")
+    @GetMapping("/api/v1/fares/calculate")
     FareCalculation calculateFare(
             @RequestParam UUID routeId,
             @RequestParam UUID fromStopId,
@@ -32,13 +32,13 @@ public interface RouteServiceClient {
             @RequestParam UserType userType
     );
 
-    @GetMapping("/api/routes/{routeId}/stops")
+    @GetMapping("/api/v1/routes/{routeId}/stops")
     RouteStopResponse getRouteStops(
             @PathVariable UUID routeId
     );
 
 
-    @GetMapping("/api/routes/{routeId}/with-stops")
+    @GetMapping("/api/v1/routes/{routeId}/with-stops")
     RouteWithStopsResponse getRouteStopsByRouteId(
             @PathVariable UUID routeId);
 
