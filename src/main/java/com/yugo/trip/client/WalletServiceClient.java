@@ -1,8 +1,9 @@
 package com.yugo.trip.client;
 
 import com.yugo.common.dto.wallet.WalletDTO;
+import com.yugo.trip.dto.request.HoldSettleRequest;
+import com.yugo.trip.dto.response.HoldSettleResponse;
 import org.springframework.cloud.openfeign.FeignClient;
-import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.*;
 import com.yugo.common.dto.wallet.TransactionDto;
 
@@ -11,13 +12,16 @@ import java.util.UUID;
 
 @FeignClient(name = "yugo-wallet", url = "${external.services.wallet.url}")
 public interface WalletServiceClient {
-    @PostMapping("/api/wallets/deduct")
+    @PostMapping("/api/v1/wallets/deduct")
     TransactionDto deductFare(
             @RequestHeader("X-User-ID") UUID userId,
             @RequestParam("amount") BigDecimal amount,
             @RequestParam(value = "reference", required = false) String reference
     );
 
-    @GetMapping("/api/wallets/{userId}")
+    @GetMapping("/api/v1/wallets/{userId}")
     WalletDTO getWallet(@PathVariable("userId") UUID userId);
+
+    @PostMapping("/api/v1/wallet/holds/settle")
+    HoldSettleResponse settleHold(@RequestBody HoldSettleRequest request);
 }

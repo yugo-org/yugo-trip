@@ -1,27 +1,29 @@
 package com.yugo.trip.config;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.security.core.context.SecurityContextHolder;
-import feign.RequestTemplate;
+
 import feign.RequestInterceptor;
+import feign.RequestTemplate;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 @Configuration
 public class FeignClientConfig implements RequestInterceptor {
 
     @Override
     public void apply(RequestTemplate template) {
-        var context = SecurityContextHolder.getContext();
-        if (context == null || context.getAuthentication() == null) {
-            System.out.println("Feign interceptor: no authentication context available");
-            return;
-        }
         template.header("Accept", "application/json");
 
-        var auth = context.getAuthentication();
-        var token = auth.getCredentials() != null ? auth.getCredentials().toString() : null;
+        ServletRequestAttributes attrs =
+                (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+        if (attrs == null) {
+            return;
+        }
 
-        if (token != null && !token.isEmpty()) {
-            template.header("Authorization", "Bearer " + token);
+        HttpServletRequest request = attrs.getRequest();
+        String authHeader = request.getHeader("Authorization");
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            template.header("Authorization", authHeader);
         }
     }
 }
-

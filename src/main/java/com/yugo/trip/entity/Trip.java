@@ -63,4 +63,13 @@ public class Trip {
 
     @Column(name = "last_heartbeat")
     private Instant lastHeartbeat;
+
+    @Column(name = "hold_id")
+    private UUID holdId;
+
+    @Column(name = "client_trip_uuid", unique = true)
+    private UUID clientTripUuid;
+
+    @Column(name = "owed_amount", precision = 8, scale = 2)
+    private java.math.BigDecimal owedAmount = java.math.BigDecimal.ZERO;
 }

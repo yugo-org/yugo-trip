@@ -196,22 +196,6 @@ public class TripService {
 
 
 
-        // Update trip
-//        trip.setEndStopId(endStop.getStopId());
-        trip.setEndStopId(request.getEndStopId());
-        trip.setBaseFare(fare.getBaseFare());
-        trip.setDiscountedFare(fare.getFinalFare());
-        trip.setStatus(TripStatus.COMPLETED);
-        trip.setCompletedAt(Instant.now());
-        tripRepo.save(trip);
-
-        // Charge wallet
-        walletClient.deductFare(
-                userId,
-                fare.getFinalFare(),
-                String.format("Trip %s completed", tripId)
-
-        );
         TapMethod method;
         try {
             method = TapMethod.valueOf(request.getMethod());
@@ -219,20 +203,30 @@ public class TripService {
             throw new InvalidTapException("Unknown tap method: " + request.getMethod());
         }
 
+        // Update trip
+        trip.setEndStopId(request.getEndStopId());
+        trip.setBaseFare(fare.getBaseFare());
+        trip.setDiscountedFare(fare.getFinalFare());
+        trip.setStatus(TripStatus.COMPLETED);
+        trip.setCompletedAt(Instant.now());
+        tripRepo.save(trip);
 
-        // Record tap-out
+        // Record tap-out (before wallet charge — if this fails, transaction rolls back and wallet is never charged)
         tapEventRepo.save(TapEvent.builder()
                 .tripId(tripId)
                 .type(TapType.OUT)
-                .method(
-                        method
-                )
-                        .deviceId(request.getDeviceId())
-
-//                .stopId(endStop.getStopId())
+                .method(method)
+                .deviceId(request.getDeviceId())
                 .stopId(request.getEndStopId())
                 .recordedAt(Instant.now())
                 .build());
+
+        // Charge wallet (external call — outside DB transaction; executed last so DB is consistent first)
+        walletClient.deductFare(
+                userId,
+                fare.getFinalFare(),
+                String.format("Trip %s completed", tripId)
+        );
 
         // Audit log
         auditLogRepo.save(TripAuditLog.builder()

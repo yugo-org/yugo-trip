@@ -40,4 +40,6 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
 
     @Query("SELECT t FROM Trip t WHERE t.vehicleId = :vehicleId AND t.status = :status")
     List<Trip> findAllByVehicleIdAndStatus(UUID vehicleId, TripStatus status);
+
+    boolean existsByClientTripUuid(UUID clientTripUuid);
 }
