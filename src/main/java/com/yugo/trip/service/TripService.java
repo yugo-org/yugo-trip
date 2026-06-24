@@ -94,13 +94,20 @@ public class TripService {
         // Validate wallet
 //        WalletDTO walletDTO = walletClient.getWallet(userId);
 
+        UUID startStopId = request.getStartStopId();
+        if (startStopId == null) {
+            List<RouteStopResponse> stops = routeClient.getRouteStops(request.getRouteId());
+            if (stops == null || stops.isEmpty()) {
+                throw new InvalidTapException("Route has no stops configured: " + request.getRouteId());
+            }
+            startStopId = stops.get(0).getStopId();
+        }
+
         Trip trip = Trip.builder()
                 .userId(userId)
-//                .walletId(walletDTO.getId())
                 .routeId(request.getRouteId())
                 .vehicleId(tapDeviceDTO.getVehicleId())
-//                .startStopId(nearestStop.getStopId())
-                .startStopId(request.getStartStopId())
+                .startStopId(startStopId)
                 .status(TripStatus.STARTED)
                 .baseFare(BigDecimal.ZERO)
                 .build();
@@ -324,24 +331,24 @@ public class TripService {
     }
 
     private BigDecimal calculateMaxFare(Trip trip) {
-        BigDecimal maxFare = BigDecimal.ZERO;
-        // Implement your logic to calculate max fare or penalty fare
-        List<RouteStopResponse> stops = Collections.singletonList(routeClient.getRouteStops(trip.getRouteId()));
-        FareCalculation fare = routeClient.calculateFare(
-                trip.getRouteId(),
-                stops.getFirst().getStopId(),
-                stops.getLast().getStopId(),
-                UserType.REGULAR
-        );
-        if (fare == null) {
-            maxFare = BigDecimal.valueOf(100); // Default penalty fare if calculation fails
-
-        }else {
-
-            maxFare = fare.getFinalFare().add(BigDecimal.valueOf(100));
+        try {
+            List<RouteStopResponse> stops = routeClient.getRouteStops(trip.getRouteId());
+            if (stops == null || stops.size() < 2) {
+                return BigDecimal.valueOf(100);
+            }
+            FareCalculation fare = routeClient.calculateFare(
+                    trip.getRouteId(),
+                    stops.get(0).getStopId(),
+                    stops.get(stops.size() - 1).getStopId(),
+                    UserType.REGULAR
+            );
+            if (fare == null || fare.getFinalFare() == null) {
+                return BigDecimal.valueOf(100);
+            }
+            return fare.getFinalFare().add(BigDecimal.valueOf(100));
+        } catch (Exception e) {
+            return BigDecimal.valueOf(100);
         }
-        return maxFare;
-
     }
 
 

@@ -33,7 +33,7 @@ public interface RouteServiceClient {
     );
 
     @GetMapping("/api/v1/routes/{routeId}/stops")
-    RouteStopResponse getRouteStops(
+    List<RouteStopResponse> getRouteStops(
             @PathVariable UUID routeId
     );
 
