@@ -1,7 +1,6 @@
 package com.yugo.trip.service;
 
 import com.yugo.trip.entity.Trip;
-import com.yugo.trip.exception.InvalidTapException;
 import com.yugo.trip.repository.TripRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -35,17 +34,10 @@ public class TripAutoCloseService {
 
         for (Trip trip : expiredTrips) {
             try {
-                // Close the trip with status expired or penalty fare
                 tripService.expireTrip(trip.getId());
-
-                // Optional: notify user
-//                notificationService.notifyUserTripExpired(trip.getUserId(), trip.getId());
-
                 log.info("Auto-closed expired trip {}", trip.getId());
-            } catch (Exception e) {
-                log.error("Failed to auto-close trip {}", trip.getId(), e);
-            } catch (InvalidTapException e) {
-                throw new RuntimeException(e);
+            } catch (Throwable e) {
+                log.error("Failed to auto-close trip {}: {}", trip.getId(), e.getMessage());
             }
         }
     }

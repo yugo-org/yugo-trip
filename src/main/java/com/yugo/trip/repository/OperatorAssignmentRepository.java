@@ -92,4 +92,11 @@ public interface OperatorAssignmentRepository extends JpaRepository<OperatorAssi
 
     @Query("SELECT oa FROM OperatorAssignment oa WHERE oa.status = 'ACTIVE' AND CURRENT_TIMESTAMP BETWEEN oa.startTime AND COALESCE(oa.endTime, CURRENT_TIMESTAMP)")
     List<OperatorAssignment> findActiveAssignments();
+
+    @Query("SELECT oa FROM OperatorAssignment oa WHERE oa.operatorId = :operatorId " +
+            "AND oa.startTime <= :shiftEnd AND (oa.endTime IS NULL OR oa.endTime >= :shiftStart)")
+    List<OperatorAssignment> findByOperatorIdAndTimeOverlap(
+            @Param("operatorId") UUID operatorId,
+            @Param("shiftStart") Instant shiftStart,
+            @Param("shiftEnd") Instant shiftEnd);
 }

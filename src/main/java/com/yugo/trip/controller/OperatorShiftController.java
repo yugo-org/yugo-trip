@@ -2,6 +2,7 @@ package com.yugo.trip.controller;
 
 import com.yugo.trip.dto.shift.ShiftCreateDTO;
 import com.yugo.trip.dto.shift.ShiftDTO;
+import com.yugo.trip.dto.shift.ShiftSummaryDTO;
 import com.yugo.trip.entity.OperatorShift;
 import com.yugo.trip.service.OperatorShiftService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -37,6 +38,14 @@ public class OperatorShiftController {
         return mapToDTO(shift);
     }
 
+
+    @GetMapping("/{shiftId}/summary")
+    @Operation(summary = "Get shift summary",
+               description = "Returns trip count, fares collected and passengers served during a shift. ADMIN only.",
+               security = @SecurityRequirement(name = "bearerAuth"))
+    public ShiftSummaryDTO getShiftSummary(@PathVariable UUID shiftId) {
+        return shiftService.getShiftSummary(shiftId);
+    }
 
     @GetMapping("/operator/{operatorId}")
     @Operation(summary = "Get shifts for operator", description = "Returns shifts for a given operator, optionally filtered by date range. ADMIN only.", security = @SecurityRequirement(name = "bearerAuth"))

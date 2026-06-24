@@ -2,12 +2,16 @@ package com.yugo.trip.service;
 
 import com.yugo.trip.dto.shift.ShiftCreateDTO;
 import com.yugo.trip.dto.shift.ShiftDTO;
+import com.yugo.trip.dto.shift.ShiftSummaryDTO;
+import com.yugo.trip.entity.OperatorAssignment;
 import com.yugo.trip.entity.OperatorShift;
+import com.yugo.trip.entity.Trip;
 import com.yugo.trip.entity.enums.OperatorShiftStatus;
 import com.yugo.trip.exception.BusinessRuleException;
 import com.yugo.trip.exception.ResourceNotFoundException;
 import com.yugo.trip.repository.OperatorAssignmentRepository;
 import com.yugo.trip.repository.OperatorShiftRepository;
+import com.yugo.trip.repository.TripRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
@@ -15,9 +19,11 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -26,6 +32,7 @@ public class OperatorShiftService {
 
     private final OperatorShiftRepository shiftRepository;
     private final OperatorAssignmentRepository assignmentRepository;
+    private final TripRepository tripRepository;
 
     public OperatorShift createShift(ShiftCreateDTO dto) {
         if (hasOverlappingShift(dto.getOperatorId(), dto.getStartTime(), dto.getEndTime())) {
@@ -69,6 +76,47 @@ public class OperatorShiftService {
         // Complete shifts that have ended
         shiftRepository.completeEndedShifts(Instant.now());
     }
+    @Transactional(readOnly = true)
+    public ShiftSummaryDTO getShiftSummary(UUID shiftId) {
+        OperatorShift shift = shiftRepository.findById(shiftId)
+                .orElseThrow(() -> new ResourceNotFoundException("Shift not found: " + shiftId));
+
+        // Find vehicles assigned to this operator during the shift window
+        List<OperatorAssignment> assignments = assignmentRepository
+                .findByOperatorIdAndTimeOverlap(shift.getOperatorId(), shift.getStartTime(), shift.getEndTime());
+
+        List<UUID> vehicleIds = assignments.stream()
+                .map(a -> a.getVehicle() != null ? a.getVehicle().getVehicleId() : null)
+                .filter(v -> v != null)
+                .distinct()
+                .collect(Collectors.toList());
+
+        List<Trip> trips = vehicleIds.isEmpty()
+                ? List.of()
+                : tripRepository.findByVehicleIdsAndStartedAtBetween(vehicleIds, shift.getStartTime(), shift.getEndTime());
+
+        BigDecimal totalBase = trips.stream()
+                .map(t -> t.getBaseFare() != null ? t.getBaseFare() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal totalCollected = trips.stream()
+                .map(t -> t.getDiscountedFare() != null ? t.getDiscountedFare() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        return ShiftSummaryDTO.builder()
+                .shiftId(shift.getShiftId())
+                .operatorId(shift.getOperatorId())
+                .startTime(shift.getStartTime())
+                .endTime(shift.getEndTime())
+                .status(shift.getStatus())
+                .vehicleIds(vehicleIds)
+                .tripCount(trips.size())
+                .passengersServed(trips.size())
+                .totalBaseFare(totalBase)
+                .totalFareCollected(totalCollected)
+                .totalDiscount(totalBase.subtract(totalCollected))
+                .build();
+    }
+
     public List<OperatorShift> getShiftsForOperator(UUID operatorId, Instant from, Instant to) {
         if (from != null && to != null) {
             return shiftRepository.findAllByOperatorIdAndStartTimeBetween(operatorId, from, to);
