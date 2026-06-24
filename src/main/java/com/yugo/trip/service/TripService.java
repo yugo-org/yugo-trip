@@ -2,6 +2,7 @@ package com.yugo.trip.service;
 
 import com.yugo.common.dto.auth.UserResponse;
 import com.yugo.common.dto.route.RouteStopResponse;
+import com.yugo.common.dto.route.RouteWithStopsResponse;
 import com.yugo.common.dto.token.device.TapDeviceDTO;
 import com.yugo.common.dto.trip.TripUserResponse;
 import com.yugo.common.dto.wallet.WalletDTO;
@@ -154,7 +155,7 @@ public class TripService {
                 .stopId(request.getStartStopId())
                 .recordedAt(Instant.now())
                 .metadata(Map.of(
-                        "deviceModel", "NFC-Reader-X200",
+                        "deviceModel", tapDeviceDTO.getDeviceName() != null ? tapDeviceDTO.getDeviceName() : "unknown",
                         "locationAccuracy", 2.5
                 ))
                 .build();
@@ -271,9 +272,9 @@ public class TripService {
 
         trip.setCompletedAt(expiredEndTime);
         trip.setStatus(TripStatus.EXPIRED);
-        trip.setBaseFare(calculateMaxFare(trip));// your logic for max fare or penalty
-        trip.setDiscountedFare(trip.getBaseFare()); // Assuming no discount for expired trips
-        trip.setEndStopId(null); // No end stop for expired trips
+        trip.setBaseFare(calculateExpiredFare(trip));
+        trip.setDiscountedFare(trip.getBaseFare());
+        trip.setEndStopId(null);
 
         tripRepo.save(trip);
 
@@ -284,22 +285,12 @@ public class TripService {
                 String.format("Trip %s expired", tripId)
 
         );
-        TapMethod method;
-        try {
-            method = TapMethod.valueOf(String.valueOf(TapMethod.MANUAL));
-        } catch (IllegalArgumentException e) {
-            throw new InvalidTapException("Unknown tap method: " + TapMethod.MANUAL);
-        }
-
-
-        // Record tap-out
+        // Record tap-out (system-generated on expiry)
         tapEventRepo.save(TapEvent.builder()
                 .tripId(tripId)
                 .type(TapType.OUT)
-                .method(
-                        method
-                )
-                .deviceId(null) // No device for manual expiration
+                .method(TapMethod.MANUAL)
+                .deviceId(null)
                 .stopId(null)
                 .recordedAt(Instant.now())
                 .build());
@@ -330,24 +321,29 @@ public class TripService {
 //        auditService.logTripExpired(trip.getUserId(), tripId, expiredEndTime, trip.getFare());
     }
 
-    private BigDecimal calculateMaxFare(Trip trip) {
+    private BigDecimal calculateExpiredFare(Trip trip) {
         try {
-            List<RouteStopResponse> stops = routeClient.getRouteStops(trip.getRouteId());
-            if (stops == null || stops.size() < 2) {
-                return BigDecimal.valueOf(100);
+            RouteWithStopsResponse routeData = routeClient.getRouteStopsByRouteId(trip.getRouteId());
+            if (routeData == null) return BigDecimal.valueOf(50);
+
+            // FLAT fare: just charge the fixed rate
+            if ("FLAT".equalsIgnoreCase(routeData.getRoute().getFareMode())
+                    && routeData.getRoute().getFlatFare() != null) {
+                return routeData.getRoute().getFlatFare();
             }
-            FareCalculation fare = routeClient.calculateFare(
-                    trip.getRouteId(),
-                    stops.get(0).getStopId(),
-                    stops.get(stops.size() - 1).getStopId(),
-                    UserType.REGULAR
-            );
-            if (fare == null || fare.getFinalFare() == null) {
-                return BigDecimal.valueOf(100);
-            }
-            return fare.getFinalFare().add(BigDecimal.valueOf(100));
+
+            // DISTANCE fare: charge from start to median stop (fair penalty for missed tap-out)
+            List<RouteStopResponse> stops = routeData.getStops();
+            if (stops == null || stops.size() < 2) return BigDecimal.valueOf(50);
+
+            UUID fromStop = trip.getStartStopId() != null ? trip.getStartStopId() : stops.get(0).getStopId();
+            UUID medianStop = stops.get(stops.size() / 2).getStopId();
+
+            FareCalculation fare = routeClient.calculateFare(trip.getRouteId(), fromStop, medianStop, UserType.REGULAR);
+            if (fare == null || fare.getFinalFare() == null) return BigDecimal.valueOf(50);
+            return fare.getFinalFare();
         } catch (Exception e) {
-            return BigDecimal.valueOf(100);
+            return BigDecimal.valueOf(50);
         }
     }
 
