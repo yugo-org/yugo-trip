@@ -13,4 +13,6 @@ public class HoldSettleRequest {
     private UUID userId;
     private BigDecimal fareNpr;
     private UUID clientTripUuid;
+    private UUID orgId;
+    private UUID ownerUserId;
 }

@@ -30,9 +30,24 @@ public class VehicleService {
     private final VehicleRepository vehicleRepository;
     private final OperatorAssignmentRepository assignmentRepository;
 
-    public Vehicle createVehicle(VehicleCreateDTO dto) {
+    public Vehicle createVehicle(VehicleCreateDTO dto, UUID callerOrgId, UUID callerUserId, String callerRole) {
         if (vehicleRepository.existsByRegistrationNumber(dto.getRegistrationNumber())) {
             throw new DuplicateResourceException("Vehicle with this registration number already exists");
+        }
+
+        UUID orgId = null;
+        UUID ownerUserId = null;
+
+        if ("ADMIN".equals(callerRole)) {
+            // Admin can explicitly set org or leave null (then no owner set — admin-owned)
+            orgId = dto.getOrgId();
+            if (orgId == null) ownerUserId = null; // admin vehicle, no owner tracking needed
+        } else if (callerOrgId != null) {
+            // Org-affiliated caller: vehicle belongs to their org
+            orgId = callerOrgId;
+        } else {
+            // Independent operator: vehicle belongs to themselves
+            ownerUserId = callerUserId;
         }
 
         Vehicle vehicle = Vehicle.builder()
@@ -44,9 +59,19 @@ public class VehicleService {
                 .capacity(dto.getCapacity())
                 .fuelType(dto.getFuelType())
                 .status(VehicleStatus.AVAILABLE)
+                .orgId(orgId)
+                .ownerUserId(ownerUserId)
                 .build();
 
         return vehicleRepository.save(vehicle);
+    }
+
+    public List<Vehicle> getVehiclesByOrg(UUID orgId) {
+        return vehicleRepository.findByOrgId(orgId);
+    }
+
+    public List<Vehicle> getVehiclesByOwner(UUID ownerUserId) {
+        return vehicleRepository.findByOwnerUserId(ownerUserId);
     }
 
     public Vehicle updateVehicleStatus(UUID vehicleId, VehicleStatus status) {

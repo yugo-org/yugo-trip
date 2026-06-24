@@ -11,6 +11,7 @@ import com.yugo.trip.util.VehicleFilter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -34,10 +36,23 @@ public class VehicleController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Register a vehicle", description = "Adds a new bus/vehicle to the fleet. ADMIN only.", security = @SecurityRequirement(name = "bearerAuth"))
-    public VehicleDTO createVehicle(@Valid @RequestBody VehicleCreateDTO dto) {
-        Vehicle vehicle = vehicleService.createVehicle(dto);
+    @Operation(summary = "Register a vehicle",
+               description = "ADMIN, ORG_OWNER, or independent OPERATOR. Org users automatically assign to their org; independent operators own it themselves.",
+               security = @SecurityRequirement(name = "bearerAuth"))
+    public VehicleDTO createVehicle(@Valid @RequestBody VehicleCreateDTO dto,
+                                    HttpServletRequest request) {
+        UUID callerId = (UUID) request.getAttribute("userId");
+        UUID orgId    = (UUID) request.getAttribute("orgId");
+        String role   = (String) request.getAttribute("userRole");
+        Vehicle vehicle = vehicleService.createVehicle(dto, orgId, callerId, role);
         return mapToDTO(vehicle);
+    }
+
+    @GetMapping("/org/{orgId}")
+    @Operation(summary = "List vehicles by org", description = "Fleet view for an org. ADMIN or org member.",
+               security = @SecurityRequirement(name = "bearerAuth"))
+    public List<VehicleDTO> getVehiclesByOrg(@PathVariable UUID orgId) {
+        return vehicleService.getVehiclesByOrg(orgId).stream().map(this::mapToDTO).toList();
     }
 
     @GetMapping("/{id}")
@@ -97,6 +112,8 @@ public class VehicleController {
                 .currentAssignmentId(vehicle.getCurrentAssignmentId())
                 .createdAt(vehicle.getCreatedAt())
                 .updatedAt(vehicle.getUpdatedAt())
+                .orgId(vehicle.getOrgId())
+                .ownerUserId(vehicle.getOwnerUserId())
                 .build();
     }
 }

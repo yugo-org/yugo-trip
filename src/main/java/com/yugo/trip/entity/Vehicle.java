@@ -63,6 +63,14 @@ public class Vehicle {
     @Column(name = "current_assignment_id")
     private UUID currentAssignmentId;
 
+    /** Soft ref to yugo_auth.organizations.id — for org fleet */
+    @Column(name = "org_id")
+    private UUID orgId;
+
+    /** Soft ref to yugo_auth.users.user_id — for independent operator */
+    @Column(name = "owner_user_id")
+    private UUID ownerUserId;
+
     @Column(name = "created_at", updatable = false)
     private Instant createdAt;
 

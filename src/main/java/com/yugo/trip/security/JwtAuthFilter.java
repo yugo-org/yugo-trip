@@ -63,9 +63,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 // Set in security context
                 SecurityContextHolder.getContext().setAuthentication(authentication);
 
-                // Optional: set attributes for downstream use
+                // Set attributes for downstream use
                 request.setAttribute("userId", user.getUserId());
                 request.setAttribute("userRole", user.getRole());
+                request.setAttribute("orgId", user.getOrgId());
 
             } catch (Exception e) {
                 System.err.println("JwtAuthFilter token validation failed: " + e.getMessage());

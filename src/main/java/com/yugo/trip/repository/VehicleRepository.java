@@ -27,4 +27,8 @@ public interface VehicleRepository extends JpaRepository<Vehicle, UUID>, JpaSpec
     boolean existsByRegistrationNumber(String registrationNumber);
 
     List<Trip> findAllByVehicleIdAndStatus(UUID vehicleId, VehicleStatus status);
+
+    List<Vehicle> findByOrgId(UUID orgId);
+
+    List<Vehicle> findByOwnerUserId(UUID ownerUserId);
 }

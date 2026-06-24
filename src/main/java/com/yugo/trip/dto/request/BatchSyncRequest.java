@@ -21,4 +21,9 @@ public class BatchSyncRequest {
     @NotEmpty
     @Valid
     private List<OfflineTripRecord> trips;
+
+    /** Org the conductor belongs to — null for independent operators */
+    private UUID orgId;
+    /** Set when operator is independent (no org) */
+    private UUID ownerUserId;
 }

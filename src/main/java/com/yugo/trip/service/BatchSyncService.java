@@ -56,6 +56,8 @@ public class BatchSyncService {
                                 .userId(record.getUserId())
                                 .fareNpr(record.getFareNpr())
                                 .clientTripUuid(record.getClientTripUuid())
+                                .orgId(request.getOrgId())
+                                .ownerUserId(request.getOwnerUserId())
                                 .build());
 
                 BigDecimal owedAmount = settle.isOwed()
