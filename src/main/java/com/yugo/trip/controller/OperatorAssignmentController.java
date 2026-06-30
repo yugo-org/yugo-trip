@@ -5,7 +5,6 @@ import com.yugo.trip.dto.assignment.AssignmentDTO;
 import com.yugo.trip.dto.assignment.AssignmentDetailDTO;
 import com.yugo.trip.entity.OperatorAssignment;
 import com.yugo.trip.entity.enums.AssignmentStatus;
-import com.yugo.trip.exception.ResourceNotFoundException;
 import com.yugo.trip.repository.OperatorAssignmentRepository;
 import com.yugo.trip.service.OperatorAssignmentService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -13,22 +12,22 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
-
-import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/v1/operator-assignments")
 @RequiredArgsConstructor
 @Validated
-@Tag(name = "Operator Assignments (Admin)", description = "Assign bus operators to vehicles and routes. ADMIN only.")
+@Tag(name = "Operator Assignments", description = "Assign a driver and conductor to a vehicle and route. One assignment covers both roles.")
 public class OperatorAssignmentController {
 
     private final OperatorAssignmentService assignmentService;
@@ -36,67 +35,53 @@ public class OperatorAssignmentController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Create assignment", description = "Assigns an operator to a vehicle+route for a given time window. ADMIN only.", security = @SecurityRequirement(name = "bearerAuth"))
+    @PreAuthorize("hasAnyRole('ADMIN','ORG_OWNER')")
+    @Operation(
+        summary = "Create assignment",
+        description = "Assigns a driver (required) and optional conductor to a vehicle and route for a time window. Validates no overlapping active assignment for the driver.",
+        security = @SecurityRequirement(name = "bearerAuth")
+    )
     public AssignmentDTO createAssignment(@Valid @RequestBody AssignmentCreateDTO dto) {
-        OperatorAssignment assignment = assignmentService.createAssignment(dto);
-        return mapToDTO(assignment);
+        return mapToDTO(assignmentService.createAssignment(dto));
     }
 
-    @GetMapping("/vehicle/{vehicleId}")
-    @Operation(summary = "Get assignments for vehicle", security = @SecurityRequirement(name = "bearerAuth"))
-    public List<AssignmentDTO> getAssignmentsForVehicle(@PathVariable UUID vehicleId) {
-        return assignmentService.getActiveAssignmentsForVehicle(vehicleId)
-                .stream()
-                .map(this::mapToDTO)
-                .collect(Collectors.toList());
+    @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN','ORG_OWNER','ORG_MANAGER')")
+    @Operation(
+        summary = "List assignments",
+        description = "Paginated. Filter by driverId, vehicleId, or status. Status auto-transitions: SCHEDULED → ACTIVE → COMPLETED.",
+        security = @SecurityRequirement(name = "bearerAuth")
+    )
+    public Page<AssignmentDTO> listAssignments(
+            @RequestParam(required = false) UUID driverId,
+            @RequestParam(required = false) UUID vehicleId,
+            @RequestParam(required = false) AssignmentStatus status,
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        return assignmentRepository.findFiltered(driverId, vehicleId, status, pageable).map(this::mapToDTO);
     }
 
     @GetMapping("/{operatorId}/current")
-    @Operation(summary = "Get current assignment for operator", security = @SecurityRequirement(name = "bearerAuth"))
-    public AssignmentDetailDTO getAssignmentDetails(
-            @PathVariable UUID operatorId) {
+    @Operation(
+        summary = "Get current assignment for driver or conductor",
+        description = "Returns the active assignment for the given user ID, including vehicle and route detail.",
+        security = @SecurityRequirement(name = "bearerAuth")
+    )
+    public AssignmentDetailDTO getCurrentAssignment(@PathVariable UUID operatorId) {
         return assignmentService.getCurrentAssignment(operatorId);
     }
 
-
-
-
-    @GetMapping("/operator/{operatorId}")
-    @Operation(summary = "Get all assignments for operator", security = @SecurityRequirement(name = "bearerAuth"))
-    public List<AssignmentDTO> getAssignmentsForOperator(@PathVariable UUID operatorId) {
-        return assignmentService.getAssignmentsForOperator(operatorId)
-                .stream()
-                .map(this::mapToDTO)
-                .collect(Collectors.toList());
-    }
-
-//    @PostMapping("/{id}/force-activate-now")
-//    public ResponseEntity<String> forceActivateNow(@PathVariable UUID id) {
-//        OperatorAssignment assignment = assignmentRepository.findById(id)
-//                .orElseThrow(() -> new ResourceNotFoundException("Assignment not found"));
-//
-//        if (assignment.getStatus() != AssignmentStatus.SCHEDULED) {
-//            return ResponseEntity.badRequest().body("Assignment is not in SCHEDULED state");
-//        }
-//
-//        assignment.setStatus(AssignmentStatus.ACTIVE);
-//        assignmentRepository.save(assignment);
-//
-//        return ResponseEntity.ok("Assignment " + id + " force-activated at " + Instant.now());
-//    }
-
-    private AssignmentDTO mapToDTO(OperatorAssignment assignment) {
+    private AssignmentDTO mapToDTO(OperatorAssignment a) {
         return AssignmentDTO.builder()
-                .assignmentId(assignment.getAssignmentId())
-                .operatorId(assignment.getOperatorId())
-                .vehicleId(assignment.getVehicle().getVehicleId())
-                .assignmentType(assignment.getAssignmentType())
-                .startTime(assignment.getStartTime())
-                .endTime(assignment.getEndTime())
-                .status(assignment.getStatus())
-                .routeId(assignment.getRouteId())
-                .notes(assignment.getNotes())
-                .createdAt(assignment.getCreatedAt())
+                .assignmentId(a.getAssignmentId())
+                .driverId(a.getDriverId())
+                .conductorId(a.getConductorId())
+                .vehicleId(a.getVehicle().getVehicleId())
+                .routeId(a.getRouteId())
+                .startTime(a.getStartTime())
+                .endTime(a.getEndTime())
+                .status(a.getStatus())
+                .notes(a.getNotes())
+                .createdAt(a.getCreatedAt())
                 .build();
     }
 }

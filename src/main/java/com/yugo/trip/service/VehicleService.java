@@ -99,18 +99,11 @@ public class VehicleService {
     public Page<Vehicle> getAllVehicles(Pageable pageable, VehicleFilter filter) {
         return vehicleRepository.findAll((root, query, cb) -> {
             query.distinct(true);
-
-            if (filter.getStatus() != null && filter.getVehicleType() != null) {
-                return cb.and(
-                        cb.equal(root.get("status"), filter.getStatus()),
-                        cb.equal(root.get("vehicleType"), filter.getVehicleType())
-                );
-            } else if (filter.getStatus() != null) {
-                return cb.equal(root.get("status"), filter.getStatus());
-            } else if (filter.getVehicleType() != null) {
-                return cb.equal(root.get("vehicleType"), filter.getVehicleType());
-            }
-            return null; // No filtering when both are null
+            var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
+            if (filter.getStatus() != null)      predicates.add(cb.equal(root.get("status"), filter.getStatus()));
+            if (filter.getVehicleType() != null) predicates.add(cb.equal(root.get("vehicleType"), filter.getVehicleType()));
+            if (filter.getOrgId() != null)       predicates.add(cb.equal(root.get("orgId"), filter.getOrgId()));
+            return predicates.isEmpty() ? null : cb.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
         }, pageable);
     }
 

@@ -54,6 +54,7 @@ public class VehicleTripService {
         VehicleTrip trip = VehicleTrip.builder()
                 .vehicleId(request.getVehicleId())
                 .operatorId(request.getOperatorId())
+                .conductorId(request.getConductorId())
                 .routeId(request.getRouteId())
                 .assignmentId(request.getAssignmentId())
                 .status(VehicleTripStatus.IN_PROGRESS)
@@ -106,15 +107,15 @@ public class VehicleTripService {
         throw new BadRequestException("Either tripId or vehicleId+operatorId must be provided", "400");
     }
 
-    private VehicleTripResponse mapToResponse(VehicleTrip trip) {
+    public VehicleTripResponse mapToResponse(VehicleTrip trip) {
         return VehicleTripResponse.builder()
                 .tripId(trip.getId())
                 .vehicleId(trip.getVehicleId())
-                .operatorId(trip.getOperatorId())
+                .driverId(trip.getOperatorId())
+                .conductorId(trip.getConductorId())
                 .routeId(trip.getRouteId())
                 .assignmentId(trip.getAssignmentId())
                 .status(trip.getStatus())
-                .scheduledStart(trip.getScheduledStart())
                 .actualStart(trip.getActualStart())
                 .actualEnd(trip.getActualEnd())
                 .currentStopId(trip.getCurrentStopId())

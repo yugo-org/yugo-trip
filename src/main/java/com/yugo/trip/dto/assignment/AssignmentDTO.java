@@ -1,7 +1,6 @@
 package com.yugo.trip.dto.assignment;
 
 import com.yugo.trip.entity.enums.AssignmentStatus;
-import com.yugo.trip.entity.enums.AssignmentType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -16,13 +15,13 @@ import java.util.UUID;
 @AllArgsConstructor
 public class AssignmentDTO {
     private UUID assignmentId;
-    private UUID operatorId;
+    private UUID driverId;
+    private UUID conductorId;
     private UUID vehicleId;
-    private AssignmentType assignmentType;
+    private UUID routeId;
     private Instant startTime;
     private Instant endTime;
     private AssignmentStatus status;
-    private UUID routeId;
     private String notes;
     private Instant createdAt;
 }

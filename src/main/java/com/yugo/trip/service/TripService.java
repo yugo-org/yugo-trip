@@ -2,7 +2,6 @@ package com.yugo.trip.service;
 
 import com.yugo.common.dto.auth.UserResponse;
 import com.yugo.common.dto.route.RouteStopResponse;
-import com.yugo.common.dto.route.RouteWithStopsResponse;
 import com.yugo.common.dto.token.device.TapDeviceDTO;
 import com.yugo.common.dto.trip.TripUserResponse;
 import com.yugo.common.dto.wallet.WalletDTO;
@@ -48,14 +47,12 @@ import java.util.UUID;
 public class TripService {
     private final TripRepository tripRepo;
     private final TapEventRepository tapEventRepo;
-    private final TripMetricsService metrics;
     private final AuthServiceClient authClient;
     private final WalletServiceClient walletClient;
     private final TripAuditLogRepository auditLogRepo;
     private final TripEventPublisher eventPublisher;
     private final RouteServiceClient routeClient;
     private final TokenServiceClient tokenClient;
-//    private final VehicleRepository vehicleRepository;
     private final VehicleTripRepository vehicleTripRepo;
 
 
@@ -115,7 +112,6 @@ public class TripService {
 
 
         trip = tripRepo.save(trip);
-        metrics.incrementStartedTrips();
 
         TapMethod method;
         try {
@@ -323,17 +319,14 @@ public class TripService {
 
     private BigDecimal calculateExpiredFare(Trip trip) {
         try {
-            RouteWithStopsResponse routeData = routeClient.getRouteStopsByRouteId(trip.getRouteId());
-            if (routeData == null) return BigDecimal.valueOf(50);
+            com.yugo.common.dto.route.RouteResponse route = routeClient.getRouteById(trip.getRouteId());
+            if (route == null) return BigDecimal.valueOf(50);
 
-            // FLAT fare: just charge the fixed rate
-            if ("FLAT".equalsIgnoreCase(routeData.getRoute().getFareMode())
-                    && routeData.getRoute().getFlatFare() != null) {
-                return routeData.getRoute().getFlatFare();
+            if ("FLAT".equalsIgnoreCase(route.getFareMode()) && route.getFlatFare() != null) {
+                return route.getFlatFare();
             }
 
-            // DISTANCE fare: charge from start to median stop (fair penalty for missed tap-out)
-            List<RouteStopResponse> stops = routeData.getStops();
+            List<RouteStopResponse> stops = routeClient.getRouteStops(trip.getRouteId());
             if (stops == null || stops.size() < 2) return BigDecimal.valueOf(50);
 
             UUID fromStop = trip.getStartStopId() != null ? trip.getStartStopId() : stops.get(0).getStopId();

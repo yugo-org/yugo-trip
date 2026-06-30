@@ -14,11 +14,13 @@ public class StartVehicleTripRequest {
     @NotNull(message = "Vehicle ID is required")
     private UUID vehicleId;
 
-    @NotNull(message = "Operator ID is required")
+    @NotNull(message = "Driver ID is required")
     private UUID operatorId;
+
+    private UUID conductorId;
 
     @NotNull(message = "Route ID is required")
     private UUID routeId;
 
-    private UUID assignmentId;  // Optional assignment reference
+    private UUID assignmentId;
 }

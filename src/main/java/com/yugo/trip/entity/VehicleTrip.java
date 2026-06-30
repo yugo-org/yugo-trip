@@ -1,6 +1,5 @@
 package com.yugo.trip.entity;
 
-
 import com.yugo.common.enums.vehicle.VehicleTripStatus;
 import jakarta.persistence.*;
 import lombok.*;
@@ -26,17 +25,17 @@ public class VehicleTrip {
     @Column(name = "vehicle_id", nullable = false)
     private UUID vehicleId;
 
-    @Column(name = "operator_id", nullable = false)
+    @Column(name = "driver_id", nullable = false)
     private UUID operatorId;
+
+    @Column(name = "conductor_id")
+    private UUID conductorId;
 
     @Column(name = "route_id", nullable = false)
     private UUID routeId;
 
     @Column(name = "assignment_id")
     private UUID assignmentId;
-
-    @Column(name = "scheduled_start")
-    private OffsetDateTime scheduledStart;
 
     @Column(name = "actual_start", nullable = false)
     private OffsetDateTime actualStart;
