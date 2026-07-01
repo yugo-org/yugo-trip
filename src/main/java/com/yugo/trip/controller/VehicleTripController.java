@@ -61,15 +61,4 @@ public class VehicleTripController {
                 .map(vt -> vehicleTripService.mapToResponse(vt));
     }
 
-    @GetMapping("/{vehicleId}/active")
-    @Operation(summary = "Get active trip for vehicle",
-               description = "Returns the currently active vehicle trip, if any.",
-               security = @SecurityRequirement(name = "bearerAuth"))
-    public ResponseEntity<?> getActiveTrip(@PathVariable UUID vehicleId) {
-        VehicleTripResponse response = vehicleTripService.getActiveTrip(vehicleId);
-        if (response == null || response.getTripId() == null) {
-            return ResponseEntity.noContent().build();
-        }
-        return ResponseEntity.ok(response);
-    }
 }

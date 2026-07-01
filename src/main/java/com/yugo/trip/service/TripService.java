@@ -15,6 +15,7 @@ import com.yugo.trip.client.WalletServiceClient;
 import com.yugo.trip.dto.event.TripCompletedEvent;
 import com.yugo.trip.dto.request.*;
 import com.yugo.trip.dto.response.*;
+import com.yugo.trip.dto.response.TripDetailResponse;
 import com.yugo.trip.entity.*;
 import com.yugo.trip.exception.*;
 import com.yugo.trip.entity.enums.*;
@@ -344,24 +345,81 @@ public class TripService {
     @Transactional
     public Page<TripResponse> getAllTrips(Pageable pageable) {
         return tripRepo.findAll(pageable).map(this::mapToResponse);
-
     }
+
     @Transactional
     public Page<TripResponse> getTripsByUserId(UUID userId, Pageable pageable) {
         if (userId == null) {
             throw new InvalidUserException("UserId is null");
         }
+        return tripRepo.findTripsByUserId(userId, pageable).map(this::mapToResponse);
+    }
 
-        // Get Authorization header from current HTTP request
-        String authHeader = extractBearerToken();
+    @Transactional
+    public Page<TripResponse> getTripsFiltered(UUID currentUserId, String userRole,
+                                               UUID filterUserId, UUID vehicleId,
+                                               TripStatus status, Pageable pageable) {
+        boolean isAdmin = "ADMIN".equalsIgnoreCase(userRole);
+        UUID scopedUserId = isAdmin ? filterUserId : currentUserId;
+        return tripRepo.findFiltered(scopedUserId, vehicleId, status, pageable)
+                       .map(this::mapToResponse);
+    }
 
-        // Validate user with authHeader
-        if (!authClient.validateUser(userId, authHeader)) {
-            throw new InvalidUserException("User validation failed");
+    @Transactional
+    public TripDetailResponse getTripById(UUID tripId, UUID currentUserId, String userRole) {
+        Trip trip = tripRepo.findById(tripId)
+                .orElseThrow(() -> new TripNotFoundException("Trip not found"));
+
+        boolean isAdmin = "ADMIN".equalsIgnoreCase(userRole);
+        if (!isAdmin && !trip.getUserId().equals(currentUserId)) {
+            throw new InvalidUserException("Access denied");
         }
 
-        return tripRepo.findTripsByUserId(userId, pageable).map(this::mapToResponse);
+        TripDetailResponse detail = TripDetailResponse.builder()
+                .tripId(trip.getId())
+                .userId(trip.getUserId())
+                .status(trip.getStatus().name())
+                .routeId(trip.getRouteId())
+                .vehicleId(trip.getVehicleId())
+                .baseFare(trip.getBaseFare())
+                .discountedFare(trip.getDiscountedFare())
+                .currency(trip.getCurrency() != null ? trip.getCurrency() : "NPR")
+                .startedAt(trip.getStartedAt())
+                .completedAt(trip.getCompletedAt())
+                .build();
 
+        try {
+            com.yugo.common.dto.route.RouteResponse route = routeClient.getRouteById(trip.getRouteId());
+            if (route != null) {
+                detail.setRouteCode(route.getCode());
+                detail.setRouteName(route.getName());
+                detail.setFareMode(route.getFareMode());
+            }
+        } catch (Exception ignored) {}
+
+        try {
+            List<RouteStopResponse> stops = routeClient.getRouteStops(trip.getRouteId());
+            if (stops != null) {
+                stops.stream()
+                     .filter(s -> s.getStopId().equals(trip.getStartStopId()))
+                     .findFirst()
+                     .ifPresent(s -> detail.setStartStop(TripDetailResponse.StopDetail.builder()
+                             .id(s.getStopId()).name(s.getStopName())
+                             .latitude(s.getLatitude()).longitude(s.getLongitude())
+                             .build()));
+                if (trip.getEndStopId() != null) {
+                    stops.stream()
+                         .filter(s -> s.getStopId().equals(trip.getEndStopId()))
+                         .findFirst()
+                         .ifPresent(s -> detail.setEndStop(TripDetailResponse.StopDetail.builder()
+                                 .id(s.getStopId()).name(s.getStopName())
+                                 .latitude(s.getLatitude()).longitude(s.getLongitude())
+                                 .build()));
+                }
+            }
+        } catch (Exception ignored) {}
+
+        return detail;
     }
 
 

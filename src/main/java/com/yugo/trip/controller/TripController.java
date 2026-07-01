@@ -1,22 +1,24 @@
 package com.yugo.trip.controller;
 
-
 import com.yugo.common.dto.trip.TripUserResponse;
-import com.yugo.trip.config.security.CurrentUser;
+import com.yugo.common.enums.TripStatus;
 import com.yugo.trip.dto.request.EndTripRequest;
 import com.yugo.trip.dto.request.StartTripRequest;
+import com.yugo.trip.dto.response.TripDetailResponse;
 import com.yugo.trip.dto.response.TripResponse;
 import com.yugo.trip.exception.InvalidTapException;
 import com.yugo.trip.exception.TripNotFoundException;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import com.yugo.trip.service.TripService;
 
@@ -25,7 +27,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/trips")
-@Tag(name = "Trips", description = "Passenger tap-in/tap-out and trip history. Requires authentication (PASSENGER role).")
+@Tag(name = "Trips", description = "Passenger tap-in/tap-out and trip history.")
 @RequiredArgsConstructor
 public class TripController {
 
@@ -41,7 +43,7 @@ public class TripController {
     public TripResponse startTrip(@Valid @RequestBody StartTripRequest request,
                                   @RequestHeader("X-User-Id") UUID userId) throws InvalidTapException {
         try {
-            if(tripService.getActiveTrip(userId) != null) {
+            if (tripService.getActiveTrip(userId) != null) {
                 throw new InvalidTapException("User already has an active trip. Please tap out first");
             }
         } catch (TripNotFoundException e) {
@@ -49,7 +51,6 @@ public class TripController {
         }
         return tripService.startTrip(request, userId);
     }
-
 
     @PostMapping("/{tripId}/end")
     @Operation(
@@ -69,47 +70,34 @@ public class TripController {
         return tripService.endTrip(tripId, endTripRequest, userId);
     }
 
-
-    @GetMapping("/{vehicleId}")
-    @Operation(hidden = true)
-    public List<TripResponse> getTripsByVehicleId(@PathVariable UUID vehicleId){
-        return tripService.getTripsByVehicleId(vehicleId);
-    }
-
-    @GetMapping("/active")
-    @Operation(
-        summary = "Get current active trip",
-        description = "Returns the passenger's currently active trip, if any. Use to check tap-in status.",
-        security = @SecurityRequirement(name = "bearerAuth")
-    )
-    public TripResponse getActiveTrip(@RequestHeader("X-User-Id") UUID userId) {
-        return tripService.getActiveTrip(userId);
-    }
-
     @GetMapping
-    @Operation(summary = "List all trips", description = "Returns paginated trip history across all passengers. ADMIN only.", security = @io.swagger.v3.oas.annotations.security.SecurityRequirement(name = "bearerAuth"))
-    @PreAuthorize("hasRole('ADMIN')")
-    public Page<TripResponse> getAllTrips(Pageable pageable) {
-        return tripService.getAllTrips(pageable);
-    }
-
-    @GetMapping("/active/all")
-    @Operation(summary = "List all active trips", description = "Returns currently active trips across all passengers. ADMIN only.", security = @io.swagger.v3.oas.annotations.security.SecurityRequirement(name = "bearerAuth"))
-    @PreAuthorize("hasRole('ADMIN')")
-    public List<TripResponse> getAllActiveTrips() {
-        return tripService.getAllActiveTrips();
-    }
-
-    @GetMapping("/user")
     @Operation(
-        summary = "Get trip history",
-        description = "Returns paginated trip history for the authenticated passenger. Sorted by most recent first.",
+        summary = "List trips",
+        description = "ADMIN: paginated list of all trips, filterable by userId, vehicleId, status. PASSENGER: own trips only (userId/vehicleId filters ignored).",
         security = @SecurityRequirement(name = "bearerAuth")
     )
-    public Page<TripResponse> getTripsByUserId(@RequestHeader("X-User-Id") UUID userId, Pageable pageable) {
-        return tripService.getTripsByUserId(userId, pageable);
+    public Page<TripResponse> getTrips(
+            @RequestHeader("X-User-Id") UUID currentUserId,
+            @RequestHeader("X-User-Role") String userRole,
+            @Parameter(description = "Filter by user (ADMIN only)") @RequestParam(required = false) UUID userId,
+            @Parameter(description = "Filter by vehicle (ADMIN only)") @RequestParam(required = false) UUID vehicleId,
+            @Parameter(description = "Filter by status (e.g. STARTED, COMPLETED)") @RequestParam(required = false) TripStatus status,
+            @PageableDefault(size = 20, sort = "startedAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        return tripService.getTripsFiltered(currentUserId, userRole, userId, vehicleId, status, pageable);
     }
 
+    @GetMapping("/{tripId}")
+    @Operation(
+        summary = "Get trip detail",
+        description = "Returns full trip detail including route info and stop names/coordinates. ADMIN sees any trip; PASSENGER sees own trips only.",
+        security = @SecurityRequirement(name = "bearerAuth")
+    )
+    public TripDetailResponse getTripById(
+            @PathVariable UUID tripId,
+            @RequestHeader("X-User-Id") UUID currentUserId,
+            @RequestHeader("X-User-Role") String userRole) {
+        return tripService.getTripById(tripId, currentUserId, userRole);
+    }
 
     @GetMapping("/users/{vehicleId}/active")
     @Operation(hidden = true)
@@ -122,8 +110,4 @@ public class TripController {
     public List<TripUserResponse> getAllTripsByVehicleId(@PathVariable String vehicleId) {
         return tripService.getAllTripUsersByVehicleId(vehicleId);
     }
-
-
-
-
 }
