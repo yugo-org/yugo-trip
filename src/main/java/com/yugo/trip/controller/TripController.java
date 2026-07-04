@@ -41,15 +41,18 @@ public class TripController {
     )
     @ResponseStatus(HttpStatus.CREATED)
     public TripResponse startTrip(@Valid @RequestBody StartTripRequest request,
-                                  @RequestHeader("X-User-Id") UUID userId) throws InvalidTapException {
+                                  @RequestHeader("X-User-Id") UUID userId,
+                                  @RequestHeader(value = "X-User-Role", required = false) String userRole)
+            throws InvalidTapException {
+        UUID passengerId = resolvePassenger(request.getPassengerUserId(), userId, userRole);
         try {
-            if (tripService.getActiveTrip(userId) != null) {
+            if (tripService.getActiveTrip(passengerId) != null) {
                 throw new InvalidTapException("User already has an active trip. Please tap out first");
             }
         } catch (TripNotFoundException e) {
             // No active trip found, allow starting a new trip
         }
-        return tripService.startTrip(request, userId);
+        return tripService.startTrip(request, passengerId);
     }
 
     @PostMapping("/{tripId}/end")
@@ -61,13 +64,26 @@ public class TripController {
     public TripResponse endTrip(
             @PathVariable UUID tripId,
             @Valid @RequestBody EndTripRequest endTripRequest,
-            @RequestHeader("X-User-Id") UUID userId) throws InvalidTapException {
+            @RequestHeader("X-User-Id") UUID userId,
+            @RequestHeader(value = "X-User-Role", required = false) String userRole) throws InvalidTapException {
+        UUID passengerId = resolvePassenger(endTripRequest.getPassengerUserId(), userId, userRole);
         try {
-            tripService.getActiveTrip(userId);
+            tripService.getActiveTrip(passengerId);
         } catch (TripNotFoundException e) {
             throw new InvalidTapException("No active trip found. Please start a trip first.");
         }
-        return tripService.endTrip(tripId, endTripRequest, userId);
+        return tripService.endTrip(tripId, endTripRequest, passengerId);
+    }
+
+    /**
+     * Whose trip is this? A conductor/operator (or admin) tapping on a passenger's behalf sends
+     * the passenger id in the body — it survives the gateway, whereas X-User-Id is overwritten
+     * with the caller's own id. For passenger self-service, fall back to X-User-Id.
+     */
+    private UUID resolvePassenger(UUID bodyPassengerId, UUID callerId, String role) {
+        boolean actsForOther = role != null
+                && (role.contains("OPERATOR") || role.contains("CONDUCTOR") || role.contains("ADMIN"));
+        return (actsForOther && bodyPassengerId != null) ? bodyPassengerId : callerId;
     }
 
     @GetMapping
