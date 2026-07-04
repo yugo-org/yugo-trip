@@ -48,9 +48,11 @@ public class VehicleTripController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN','ORG_OWNER','ORG_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN','ORG_OWNER','ORG_MANAGER') "
+            + "or (#operatorId != null and #operatorId.equals(authentication.principal))")
     @Operation(summary = "List vehicle trips",
-               description = "Paginated. Filter by vehicleId, operatorId, status.",
+               description = "Paginated. Filter by vehicleId, operatorId, status. A driver may "
+                       + "list only their own trips (operatorId must be their own id).",
                security = @SecurityRequirement(name = "bearerAuth"))
     public Page<VehicleTripResponse> listTrips(
             @RequestParam(required = false) UUID vehicleId,
