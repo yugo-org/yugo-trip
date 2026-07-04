@@ -49,7 +49,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
 
 
-                List<SimpleGrantedAuthority> authorities = List.of(new SimpleGrantedAuthority(role));
+                // Spring's hasRole()/hasAnyRole() expect a ROLE_ prefix.
+                String authority = role.startsWith("ROLE_") ? role : "ROLE_" + role;
+                List<SimpleGrantedAuthority> authorities = List.of(new SimpleGrantedAuthority(authority));
 
 
                 // Create Authentication token

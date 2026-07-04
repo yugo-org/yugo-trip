@@ -61,9 +61,12 @@ public class OperatorAssignmentController {
     }
 
     @GetMapping("/{operatorId}/current")
+    @PreAuthorize("hasAnyRole('ADMIN','ORG_OWNER','ORG_MANAGER') "
+            + "or #operatorId.equals(authentication.principal)")
     @Operation(
         summary = "Get current assignment for driver or conductor",
-        description = "Returns the active assignment for the given user ID, including vehicle and route detail.",
+        description = "Returns the active assignment for the given user ID, including vehicle and route "
+                + "detail. A driver/conductor may only read their own; managers and admins may read any.",
         security = @SecurityRequirement(name = "bearerAuth")
     )
     public AssignmentDetailDTO getCurrentAssignment(@PathVariable UUID operatorId) {

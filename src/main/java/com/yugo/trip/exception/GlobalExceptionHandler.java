@@ -23,6 +23,14 @@ public class GlobalExceptionHandler {
     public ErrorResponse handleResourceNotFound(ResourceNotFoundException ex) {
         return new ErrorResponse(HttpStatus.NOT_FOUND.value(), ex.getMessage());
     }
+
+    // @PreAuthorize denials (AuthorizationDeniedException extends AccessDeniedException) → 403,
+    // not the generic 500 the catch-all below would otherwise return.
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public ErrorResponse handleAccessDenied(org.springframework.security.access.AccessDeniedException ex) {
+        return new ErrorResponse(HttpStatus.FORBIDDEN.value(), "You are not allowed to access this resource");
+    }
     @ExceptionHandler(InvalidTripStateException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorResponse handleInvalidTripState(InvalidTripStateException ex) {
