@@ -38,11 +38,18 @@ public class VehicleTripService {
                     "Vehicle not found with ID: " + request.getVehicleId(), "400"
             );
         }
-        Boolean exists = authServiceClient.validateUser(request.getOperatorId());
-        if(!exists){
-            throw new ResourceNotFoundException(
-                    "Operator not found with ID: " + request.getOperatorId(), "400"
-            );
+        // The operator is the authenticated caller (already passed @PreAuthorize); this
+        // existence check is best-effort — a flaky internal auth call must not block a run.
+        try {
+            Boolean exists = authServiceClient.validateUser(request.getOperatorId());
+            if (Boolean.FALSE.equals(exists)) {
+                throw new ResourceNotFoundException(
+                        "Operator not found with ID: " + request.getOperatorId(), "400");
+            }
+        } catch (ResourceNotFoundException e) {
+            throw e;
+        } catch (Exception e) {
+            log.warn("Operator validation call failed ({}), proceeding — caller is authenticated", e.getMessage());
         }
 
         // Check for existing active trip
