@@ -63,8 +63,12 @@ public class OperatorAssignmentService {
     }
 
     public AssignmentDetailDTO getCurrentAssignment(UUID operatorId) {
+        // No active assignment is a normal off-duty state, not an error — return null (200).
         OperatorAssignment assignment = assignmentRepository.findActiveAssignmentForOperator(operatorId)
-                .orElseThrow(() -> new ResourceNotFoundException("No active assignment found for operator: " + operatorId));
+                .orElse(null);
+        if (assignment == null) {
+            return null;
+        }
 
         VehicleDTO vehicle = vehicleService.getVehicleDetails(assignment.getVehicle().getVehicleId());
         RouteResponse route = routeClient.getRouteById(assignment.getRouteId());
