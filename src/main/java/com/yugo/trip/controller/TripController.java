@@ -105,7 +105,7 @@ public class TripController {
     @GetMapping("/{tripId}")
     @Operation(
         summary = "Get trip detail",
-        description = "Returns full trip detail including route info and stop names/coordinates. ADMIN sees any trip; PASSENGER sees own trips only.",
+        description = "Returns full trip detail including route info and stop names/coordinates. ADMIN sees any trip; an OPERATOR sees trips on vehicles they ran; PASSENGER sees own trips only.",
         security = @SecurityRequirement(name = "bearerAuth")
     )
     public TripDetailResponse getTripById(

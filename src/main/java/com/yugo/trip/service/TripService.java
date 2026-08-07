@@ -371,7 +371,12 @@ public class TripService {
                 .orElseThrow(() -> new TripNotFoundException("Trip not found"));
 
         boolean isAdmin = "ADMIN".equalsIgnoreCase(userRole);
-        if (!isAdmin && !trip.getUserId().equals(currentUserId)) {
+        boolean isOwner = trip.getUserId().equals(currentUserId);
+        // An operator may view trips that happened on a vehicle they ran.
+        boolean isOperatorOfVehicle = "OPERATOR".equalsIgnoreCase(userRole)
+                && trip.getVehicleId() != null
+                && vehicleTripRepo.existsByVehicleIdAndOperatorId(trip.getVehicleId(), currentUserId);
+        if (!isAdmin && !isOwner && !isOperatorOfVehicle) {
             throw new InvalidUserException("Access denied");
         }
 

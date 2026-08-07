@@ -22,6 +22,9 @@ public interface VehicleTripRepository extends JpaRepository<VehicleTrip, UUID> 
 
     Optional<VehicleTrip> findByVehicleIdAndOperatorIdAndStatus(UUID vehicleId, UUID operatorId, VehicleTripStatus status);
 
+    /** True if this operator has ever run this vehicle — used to authorize trip-detail access. */
+    boolean existsByVehicleIdAndOperatorId(UUID vehicleId, UUID operatorId);
+
     List<VehicleTrip> findAllByStatus(VehicleTripStatus status);
 
     List<VehicleTrip> findAllByVehicleId(UUID vehicleId);
