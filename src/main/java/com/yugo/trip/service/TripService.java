@@ -93,13 +93,10 @@ public class TripService {
         // Validate wallet
 //        WalletDTO walletDTO = walletClient.getWallet(userId);
 
+        // Board stop: snap the bus's current GPS to the nearest stop ON THIS ROUTE.
         UUID startStopId = request.getStartStopId();
         if (startStopId == null) {
-            List<RouteStopResponse> stops = routeClient.getRouteStops(request.getRouteId());
-            if (stops == null || stops.isEmpty()) {
-                throw new InvalidTapException("Route has no stops configured: " + request.getRouteId());
-            }
-            startStopId = stops.get(0).getStopId();
+            startStopId = resolveNearestStopId(request.getRouteId(), request.getLat(), request.getLon());
         }
 
         Trip trip = Trip.builder()
@@ -183,16 +180,17 @@ public class TripService {
         // Now call with token
         UserType userType = authClient.getUserType(userId, authHeader);
 
-
-//        // Calculate fare
-//        StopResponse endStop = routeClient.getNearestStop(
-//                request.getLat(), request.getLon(), trip.getRouteId());
+        // Alight stop: snap the bus's current GPS to the nearest stop on the route
+        // when the caller didn't specify one (a real tap has no manual stop entry).
+        UUID endStopId = request.getEndStopId();
+        if (endStopId == null) {
+            endStopId = resolveNearestStopId(trip.getRouteId(), request.getLat(), request.getLon());
+        }
 
         FareCalculation fare = routeClient.calculateFare(
                 trip.getRouteId(),
                 trip.getStartStopId(),
-                request.getEndStopId(),
-//                endStop.getStopId(),
+                endStopId,
                 userType
         );
         if (fare == null || fare.getFinalFare() == null) {
@@ -434,6 +432,43 @@ public class TripService {
                 .orElseThrow(() -> new TripNotFoundException("No active trip found for user"));
 
         return mapToResponse(trip);
+    }
+
+    /**
+     * Nearest stop to a GPS point, restricted to stops ON THE GIVEN ROUTE (never a
+     * stop from another route). Falls back to the route's first stop when no usable
+     * coordinate is supplied.
+     */
+    private UUID resolveNearestStopId(UUID routeId, Double lat, Double lon) throws InvalidTapException {
+        List<RouteStopResponse> stops = routeClient.getRouteStops(routeId);
+        if (stops == null || stops.isEmpty()) {
+            throw new InvalidTapException("Route has no stops configured: " + routeId);
+        }
+        boolean hasFix = lat != null && lon != null && !(lat == 0.0 && lon == 0.0);
+        if (!hasFix) {
+            return stops.get(0).getStopId();
+        }
+        RouteStopResponse nearest = null;
+        double best = Double.MAX_VALUE;
+        for (RouteStopResponse s : stops) {
+            if (s.getLatitude() == null || s.getLongitude() == null) continue;
+            double d = haversineMeters(lat, lon, s.getLatitude(), s.getLongitude());
+            if (d < best) {
+                best = d;
+                nearest = s;
+            }
+        }
+        return (nearest != null ? nearest : stops.get(0)).getStopId();
+    }
+
+    private static double haversineMeters(double lat1, double lon1, double lat2, double lon2) {
+        double r = 6371000.0;
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLon = Math.toRadians(lon2 - lon1);
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
+                * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return r * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
     }
 
     @Transactional

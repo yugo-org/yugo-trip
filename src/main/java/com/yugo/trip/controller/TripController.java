@@ -55,6 +55,39 @@ public class TripController {
         return tripService.startTrip(request, passengerId);
     }
 
+    @PostMapping("/tap")
+    @Operation(
+        summary = "Tap — backend decides entry or exit",
+        description = "One tap: if the passenger has an active trip it's ended (fare settled), otherwise a new trip starts. The operator/passenger never picks a direction.",
+        security = @SecurityRequirement(name = "bearerAuth")
+    )
+    public com.yugo.trip.dto.response.TapResponse tap(
+            @Valid @RequestBody StartTripRequest request,
+            @RequestHeader("X-User-Id") UUID userId,
+            @RequestHeader(value = "X-User-Role", required = false) String userRole) throws InvalidTapException {
+        UUID passengerId = resolvePassenger(request.getPassengerUserId(), userId, userRole);
+
+        TripResponse active = null;
+        try {
+            active = tripService.getActiveTrip(passengerId);
+        } catch (TripNotFoundException ignored) {
+            // No active trip — this tap is an entry.
+        }
+
+        if (active != null) {
+            EndTripRequest end = new EndTripRequest();
+            end.setPassengerUserId(passengerId);
+            end.setMethod(request.getMethod());
+            end.setLat(request.getLat());
+            end.setLon(request.getLon());
+            end.setEndStopId(request.getStartStopId());
+            return new com.yugo.trip.dto.response.TapResponse("OUT",
+                    tripService.endTrip(active.getTripId(), end, passengerId));
+        }
+        return new com.yugo.trip.dto.response.TapResponse("IN",
+                tripService.startTrip(request, passengerId));
+    }
+
     @PostMapping("/{tripId}/end")
     @Operation(
         summary = "Tap out — end a trip",
