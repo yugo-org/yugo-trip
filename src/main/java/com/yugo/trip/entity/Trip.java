@@ -70,6 +70,7 @@ public class Trip {
     @Column(name = "client_trip_uuid", unique = true)
     private UUID clientTripUuid;
 
+    @Builder.Default
     @Column(name = "owed_amount", precision = 8, scale = 2)
     private java.math.BigDecimal owedAmount = java.math.BigDecimal.ZERO;
 }
