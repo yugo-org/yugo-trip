@@ -495,44 +495,19 @@ public class TripService {
         }
         UUID uuid = UUID.fromString(id);
 
-
-          TapDeviceDTO device = tokenClient.getDevicesByVehicleId(uuid);
-
-        System.out.println("Device fetched: " + device.getDeviceName());
-          if (device == null) {
-                throw new ResourceNotFoundException("Device not found for vehicle ID: " + id);
-       }
-        if (device == null || !device.isActive()) {
-            throw new ResourceNotFoundException("Device not found or inactive");
-        }
-
+        // On-board passengers = STARTED trips on this vehicle. Do NOT require a tap
+        // device — the list is valid whether or not a reader is registered.
         List<Trip> activeTrips = tripRepo.findAllByVehicleIdAndStatus(uuid, TripStatus.STARTED);
-
-        System.out.println(
-                "Active trips for vehicle ID " + device.getVehicleId() + ": " + activeTrips.size()
-        );
 
         if (activeTrips.isEmpty()) {
             return Collections.emptyList();
         }
 
-        // Extract userIds from trips
         List<UUID> userIds = activeTrips.stream()
                 .map(Trip::getUserId)
                 .toList();
 
-        System.out.println(
-                "User IDs extracted from active trips: " + userIds.size()
-        );
-
-        // Fetch user details for all userIds
-        List<UserResponse> users = authClient.getUserDetails(
-                userIds
-        );
-
-        System.out.println(
-                "User details fetched for user IDs: " + users.size()
-        );
+        List<UserResponse> users = authClient.getUserDetails(userIds);
 
         // Map userId to UserResponse for quick lookup
         Map<UUID, UserResponse> userMap = users.stream()
