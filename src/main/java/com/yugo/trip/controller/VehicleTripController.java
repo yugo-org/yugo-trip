@@ -47,6 +47,18 @@ public class VehicleTripController {
         return ResponseEntity.ok(vehicleTripService.endTrip(request));
     }
 
+    @GetMapping("/active")
+    @Operation(summary = "My active run",
+               description = "The caller's in-progress vehicle trip (as driver or conductor), or 204 if none. Same result on any device.",
+               security = @SecurityRequirement(name = "bearerAuth"))
+    public ResponseEntity<VehicleTripResponse> myActiveRun(@RequestHeader("X-User-Id") UUID userId) {
+        return vehicleTripRepository
+                .findActiveForUser(userId, com.yugo.common.enums.vehicle.VehicleTripStatus.IN_PROGRESS)
+                .stream().findFirst()
+                .map(vt -> ResponseEntity.ok(vehicleTripService.mapToResponse(vt)))
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN','ORG_OWNER','ORG_MANAGER') "
             + "or (#operatorId != null and #operatorId.equals(authentication.principal))")

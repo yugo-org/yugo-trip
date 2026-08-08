@@ -40,4 +40,15 @@ public interface VehicleTripRepository extends JpaRepository<VehicleTrip, UUID> 
             @Param("operatorId") UUID operatorId,
             @Param("status")     VehicleTripStatus status,
             Pageable pageable);
+
+    /** The caller's in-progress run — as driver OR conductor. */
+    @Query("""
+        SELECT vt FROM VehicleTrip vt
+        WHERE vt.status = :status
+          AND (vt.operatorId = :userId OR vt.conductorId = :userId)
+        ORDER BY vt.actualStart DESC
+        """)
+    java.util.List<VehicleTrip> findActiveForUser(
+            @Param("userId") UUID userId,
+            @Param("status") VehicleTripStatus status);
 }
