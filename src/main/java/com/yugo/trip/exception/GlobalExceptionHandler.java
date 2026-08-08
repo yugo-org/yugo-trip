@@ -18,6 +18,47 @@ import java.util.stream.Collectors;
 @Slf4j
 public class GlobalExceptionHandler {
 
+    /**
+     * State conflicts — a vehicle already running, an operator already on duty, a trip
+     * already closed. The caller asked for something the current state does not allow, so
+     * they get a 409 and the reason. As a 500 these read as "the server broke", which sends
+     * people looking for a fault that is not there.
+     */
+    @ExceptionHandler(IllegalStateException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse handleIllegalState(IllegalStateException ex) {
+        return new ErrorResponse(HttpStatus.CONFLICT.value(), ex.getMessage());
+    }
+
+    /** Bad identifiers and malformed arguments: the request is wrong, not the server. */
+    @ExceptionHandler(IllegalArgumentException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorResponse handleIllegalArgument(IllegalArgumentException ex) {
+        return new ErrorResponse(HttpStatus.BAD_REQUEST.value(), ex.getMessage());
+    }
+
+    /** An unknown path is a 404, not a 500. */
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ErrorResponse handleNoResource(
+            org.springframework.web.servlet.resource.NoResourceFoundException ex) {
+        return new ErrorResponse(HttpStatus.NOT_FOUND.value(), "No such endpoint");
+    }
+
+    /** Shared not-found from yugo-commons — distinct class from this service's own. */
+    @ExceptionHandler(com.yugo.common.exception.ResourceNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ErrorResponse handleCommonNotFound(com.yugo.common.exception.ResourceNotFoundException ex) {
+        return new ErrorResponse(HttpStatus.NOT_FOUND.value(), ex.getMessage());
+    }
+
+    /** Shared validation failures from yugo-commons — a bad request, not a server fault. */
+    @ExceptionHandler(com.yugo.common.exception.BadRequestException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorResponse handleCommonBadRequest(com.yugo.common.exception.BadRequestException ex) {
+        return new ErrorResponse(HttpStatus.BAD_REQUEST.value(), ex.getMessage());
+    }
+
     @ExceptionHandler(ResourceNotFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public ErrorResponse handleResourceNotFound(ResourceNotFoundException ex) {

@@ -55,11 +55,24 @@ public class OperatorAssignmentService {
                 .routeId(dto.getRouteId())
                 .startTime(dto.getStartTime())
                 .endTime(dto.getEndTime())
-                .status(AssignmentStatus.SCHEDULED)
+                // A shift that has already begun is active now, not in up to a minute when
+                // the status job next runs. Waiting on that job means an operator who was
+                // just assigned opens the app and is told they are off duty.
+                .status(isUnderway(dto.getStartTime(), dto.getEndTime())
+                        ? AssignmentStatus.ACTIVE
+                        : AssignmentStatus.SCHEDULED)
                 .notes(dto.getNotes())
                 .build();
 
         return assignmentRepository.save(assignment);
+    }
+
+    /** True when now falls inside the shift window, so the assignment is live on creation. */
+    private boolean isUnderway(Instant startTime, Instant endTime) {
+        Instant now = Instant.now();
+        boolean started = startTime == null || !startTime.isAfter(now);
+        boolean notFinished = endTime == null || endTime.isAfter(now);
+        return started && notFinished;
     }
 
     public AssignmentDetailDTO getCurrentAssignment(UUID operatorId) {

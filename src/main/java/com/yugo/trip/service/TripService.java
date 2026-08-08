@@ -75,6 +75,18 @@ public class TripService {
 
     @Transactional
     public TripResponse startTrip(StartTripRequest request, UUID userId) throws InvalidTapException {
+        return startTrip(request, userId, null);
+    }
+
+    /**
+     * @param crewUserId the operator or conductor performing the tap, when there is one.
+     *     The bus is taken from their active run in preference to the tap device's
+     *     registration: the device row is configuration that drifts, while the run is the
+     *     bus they are demonstrably driving right now. Getting this wrong does not fail
+     *     the tap — it silently pays the fare to nobody.
+     */
+    public TripResponse startTrip(StartTripRequest request, UUID userId, UUID crewUserId)
+            throws InvalidTapException {
         if (userId == null) {
             throw new InvalidUserException("UserId is null");
         }
@@ -113,7 +125,7 @@ public class TripService {
         Trip trip = Trip.builder()
                 .userId(userId)
                 .routeId(request.getRouteId())
-                .vehicleId(tapDeviceDTO.getVehicleId())
+                .vehicleId(resolveVehicleForTap(crewUserId, tapDeviceDTO.getVehicleId()))
                 .startStopId(startStopId)
                 .status(TripStatus.STARTED)
                 .baseFare(BigDecimal.ZERO)
@@ -280,6 +292,14 @@ public class TripService {
                     tripId);
             // Best-effort: the passenger is already charged; a ledger hiccup must not fail the tap-out.
             try {
+                if (orgId == null && ownerUserId == null) {
+                    // The 95% share has nowhere to go: the vehicle has no operator and no
+                    // owner. The passenger is still charged, so this is money the platform
+                    // keeps by accident — worth an error in the log, not silence.
+                    log.error("Fare {} NPR on trip {} has no operator to credit — vehicle {} "
+                            + "has neither an organisation nor an owner",
+                            fare.getFinalFare(), tripId, trip.getVehicleId());
+                }
                 walletClient.recordFare(userId, orgId, ownerUserId, fare.getFinalFare(), tripId);
             } catch (Exception e) {
                 log.warn("Fare split ledger failed for trip {}: {}", tripId, e.getMessage());
@@ -569,6 +589,20 @@ public class TripService {
             log.debug("Not a ticket token ({}), using the online QR path", e.getMessage());
             return null;
         }
+    }
+
+    /**
+     * The bus a tap happened on: the crew's active run when there is one, otherwise the
+     * vehicle the tap device is registered to.
+     */
+    private UUID resolveVehicleForTap(UUID crewUserId, UUID deviceVehicleId) {
+        if (crewUserId != null) {
+            var runs = vehicleTripRepo.findActiveForUser(crewUserId, VehicleTripStatus.IN_PROGRESS);
+            if (!runs.isEmpty() && runs.get(0).getVehicleId() != null) {
+                return runs.get(0).getVehicleId();
+            }
+        }
+        return deviceVehicleId;
     }
 
     /**

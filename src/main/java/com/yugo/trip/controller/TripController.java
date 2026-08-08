@@ -114,8 +114,10 @@ public class TripController {
         }
         // Boarding on a ticket: remember it so the fare is drawn from the ticket, not the wallet.
         request.setHoldId(ticketHoldId);
+        // `userId` is the crew member scanning. Their run knows which bus this is, which
+        // is what decides who gets paid for the ride.
         return new com.yugo.trip.dto.response.TapResponse("IN",
-                tripService.startTrip(request, passengerId));
+                tripService.startTrip(request, passengerId, userId));
     }
 
     @PostMapping("/{tripId}/end")
