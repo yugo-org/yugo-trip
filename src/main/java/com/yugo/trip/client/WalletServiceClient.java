@@ -16,7 +16,9 @@ public interface WalletServiceClient {
     TransactionDto deductFare(
             @RequestHeader("X-User-ID") UUID userId,
             @RequestParam("amount") BigDecimal amount,
-            @RequestParam(value = "reference", required = false) String reference
+            @RequestParam(value = "reference", required = false) String reference,
+            // Trip id: a retried tap-out returns the original charge instead of double-billing.
+            @RequestParam(value = "idempotencyKey", required = false) UUID idempotencyKey
     );
 
     @GetMapping("/api/v1/wallets/{userId}")

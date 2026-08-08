@@ -226,7 +226,9 @@ public class TripService {
         }
 
         // Update trip
-        trip.setEndStopId(request.getEndStopId());
+        // Persist the stop the fare was actually computed from (GPS-resolved when the
+        // tap carried no stop), not the null the client sent.
+        trip.setEndStopId(endStopId);
         trip.setBaseFare(fare.getBaseFare());
         trip.setDiscountedFare(fare.getFinalFare());
         trip.setStatus(TripStatus.COMPLETED);
@@ -239,7 +241,7 @@ public class TripService {
                 .type(TapType.OUT)
                 .method(method)
                 .deviceId(request.getDeviceId())
-                .stopId(request.getEndStopId())
+                .stopId(endStopId)
                 .recordedAt(Instant.now())
                 .build());
 
@@ -274,8 +276,8 @@ public class TripService {
             walletClient.deductFare(
                     userId,
                     fare.getFinalFare(),
-                    String.format("Trip %s completed", tripId)
-            );
+                    String.format("Trip %s completed", tripId),
+                    tripId);
             // Best-effort: the passenger is already charged; a ledger hiccup must not fail the tap-out.
             try {
                 walletClient.recordFare(userId, orgId, ownerUserId, fare.getFinalFare(), tripId);
@@ -330,9 +332,8 @@ public class TripService {
         walletClient.deductFare(
                 trip.getUserId(),
                 trip.getBaseFare(),
-                String.format("Trip %s expired", tripId)
-
-        );
+                String.format("Trip %s expired", tripId),
+                tripId);
         // Record tap-out (system-generated on expiry)
         tapEventRepo.save(TapEvent.builder()
                 .tripId(tripId)
