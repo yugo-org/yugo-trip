@@ -71,9 +71,13 @@ public class Vehicle {
     @Column(name = "owner_user_id")
     private UUID ownerUserId;
 
+    // Without these, Hibernate writes an explicit NULL and overrides the column default,
+    // so every vehicle came back with no creation date at all.
+    @org.hibernate.annotations.CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private Instant createdAt;
 
+    @org.hibernate.annotations.UpdateTimestamp
     @Column(name = "updated_at")
     private Instant updatedAt;
 
