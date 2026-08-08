@@ -29,7 +29,7 @@ public class VehicleTripController {
     private final VehicleTripService vehicleTripService;
     private final VehicleTripRepository vehicleTripRepository;
 
-    @PreAuthorize("hasAnyRole('OPERATOR','DRIVER','ADMIN','ORG_OWNER')")
+    @PreAuthorize("hasAnyRole('OPERATOR','DRIVER','CONDUCTOR','ADMIN','ORG_OWNER','ORG_MANAGER')")
     @PostMapping("/start")
     @Operation(summary = "Start a vehicle trip",
                description = "Operator starts a bus trip on an assigned route.",
@@ -38,7 +38,7 @@ public class VehicleTripController {
         return ResponseEntity.ok(vehicleTripService.startTrip(request));
     }
 
-    @PreAuthorize("hasAnyRole('OPERATOR','DRIVER','ADMIN','ORG_OWNER')")
+    @PreAuthorize("hasAnyRole('OPERATOR','DRIVER','CONDUCTOR','ADMIN','ORG_OWNER','ORG_MANAGER')")
     @PostMapping("/end")
     @Operation(summary = "End a vehicle trip",
                description = "Operator ends the active vehicle trip. Closes all passenger trips still active on this bus.",
