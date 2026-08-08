@@ -24,6 +24,7 @@ import com.yugo.common.dto.route.FareCalculation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.crossstore.ChangeSetPersister;
 import org.springframework.data.domain.Page;
@@ -45,6 +46,7 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class TripService {
     private final TripRepository tripRepo;
     private final TapEventRepository tapEventRepo;
@@ -55,6 +57,7 @@ public class TripService {
     private final RouteServiceClient routeClient;
     private final TokenServiceClient tokenClient;
     private final VehicleTripRepository vehicleTripRepo;
+    private final VehicleRepository vehicleRepository;
 
 
 
@@ -230,6 +233,22 @@ public class TripService {
                 fare.getFinalFare(),
                 String.format("Trip %s completed", tripId)
         );
+
+        // Record the fare split so the operator earns and platform takes commission.
+        // Best-effort: the passenger is already charged; a ledger hiccup must not fail the tap-out.
+        try {
+            Vehicle vehicle = trip.getVehicleId() != null
+                    ? vehicleRepository.findById(trip.getVehicleId()).orElse(null) : null;
+            walletClient.recordFare(
+                    userId,
+                    vehicle != null ? vehicle.getOrgId() : null,
+                    vehicle != null ? vehicle.getOwnerUserId() : null,
+                    fare.getFinalFare(),
+                    tripId
+            );
+        } catch (Exception e) {
+            log.warn("Fare split ledger failed for trip {}: {}", tripId, e.getMessage());
+        }
 
         // Audit log
         auditLogRepo.save(TripAuditLog.builder()

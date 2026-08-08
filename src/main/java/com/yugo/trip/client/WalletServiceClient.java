@@ -22,6 +22,16 @@ public interface WalletServiceClient {
     @GetMapping("/api/v1/wallets/{userId}")
     WalletDTO getWallet(@PathVariable("userId") UUID userId);
 
+    /** Record the fare split (passenger debit + operator credit + platform commission). */
+    @PostMapping("/api/v1/ledger/record-fare")
+    void recordFare(
+            @RequestParam("userId") UUID userId,
+            @RequestParam(value = "orgId", required = false) UUID orgId,
+            @RequestParam(value = "ownerUserId", required = false) UUID ownerUserId,
+            @RequestParam("amount") BigDecimal amount,
+            @RequestParam(value = "tripId", required = false) UUID tripId
+    );
+
     @PostMapping("/api/v1/wallet/holds/settle")
     HoldSettleResponse settleHold(@RequestBody HoldSettleRequest request);
 }
