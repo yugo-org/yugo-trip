@@ -192,6 +192,22 @@ public class TripController {
         return tripService.getTripById(tripId, currentUserId, userRole);
     }
 
+    @GetMapping("/by-ticket/{holdId}")
+    @Operation(
+        summary = "Rides paid for by a travel ticket",
+        description = "Where a ticket's locked value went, newest first.",
+        security = @SecurityRequirement(name = "bearerAuth")
+    )
+    public Page<TripResponse> getTripsByTicket(
+            @PathVariable UUID holdId,
+            @RequestHeader("X-User-Id") UUID currentUserId,
+            @RequestHeader(value = "X-User-Role", required = false) String userRole,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return tripService.getTripsByHoldId(holdId, currentUserId, userRole,
+                org.springframework.data.domain.PageRequest.of(page, Math.min(size, 100)));
+    }
+
     @GetMapping("/users/{vehicleId}/active")
     @Operation(hidden = true)
     public List<TripUserResponse> getActiveTripsByVehicleId(@PathVariable String vehicleId) {

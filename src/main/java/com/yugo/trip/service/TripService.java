@@ -407,6 +407,28 @@ public class TripService {
         return tripRepo.findTripsByUserId(userId, pageable).map(this::mapToResponse);
     }
 
+    /**
+     * The rides a travel ticket paid for. A passenger sees where their locked money went;
+     * an administrator answering "what happened to my ticket" sees the same list.
+     */
+    @Transactional
+    public Page<TripResponse> getTripsByHoldId(UUID holdId, UUID currentUserId, String userRole,
+                                               Pageable pageable) {
+        boolean isStaff = userRole != null
+                && (userRole.contains("ADMIN") || userRole.contains("ORG_OWNER")
+                    || userRole.contains("ORG_MANAGER"));
+        Page<Trip> trips = tripRepo.findByHoldIdOrderByStartedAtDesc(holdId, pageable);
+        // A ticket's history is the passenger's own business; staff may see it for support.
+        if (!isStaff) {
+            boolean someoneElses = trips.getContent().stream()
+                    .anyMatch(t -> !t.getUserId().equals(currentUserId));
+            if (someoneElses) {
+                throw new InvalidUserException("That ticket belongs to another passenger");
+            }
+        }
+        return trips.map(this::mapToResponse);
+    }
+
     @Transactional
     public Page<TripResponse> getTripsFiltered(UUID currentUserId, String userRole,
                                                UUID filterUserId, UUID vehicleId,

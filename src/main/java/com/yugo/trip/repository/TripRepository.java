@@ -36,6 +36,9 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
 
     Page<Trip> findTripsByUserId(UUID userId, Pageable pageable);
 
+    /** Rides paid for out of one travel ticket, newest first — the ticket's usage history. */
+    Page<Trip> findByHoldIdOrderByStartedAtDesc(UUID holdId, Pageable pageable);
+
     @Query("SELECT t FROM Trip t WHERE t.vehicleId = :vehicleId")
     List<Trip> findByVehicleId(UUID vehicleId);
 
