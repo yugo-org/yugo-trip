@@ -30,6 +30,14 @@ public interface TokenServiceClient {
     @PostMapping("/api/token/validate")
     TokenResponse validateToken(@RequestBody TokenRequest request);
 
+    /** Verify a passenger ticket (HOLD) token — signature, type and expiry. */
+    @PostMapping("/api/token/hold/verify")
+    com.yugo.trip.dto.response.TicketClaims verifyTicket(@RequestBody Map<String, String> body);
+
+    /** Validate a one-shot QR token; returns the passenger id. */
+    @PostMapping("/api/token/qr/validate")
+    Map<String, Object> validateQr(@RequestBody Map<String, String> body);
+
     @GetMapping("/api/devices/{vehicleId}")
     TapDeviceDTO getDevicesByVehicleId(@PathVariable UUID vehicleId);
 

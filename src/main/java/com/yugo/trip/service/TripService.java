@@ -109,6 +109,8 @@ public class TripService {
                 .startStopId(startStopId)
                 .status(TripStatus.STARTED)
                 .baseFare(BigDecimal.ZERO)
+                // Set when boarding on a ticket — the fare is drawn from it at tap-out.
+                .holdId(request.getHoldId())
                 .build();
 
 
@@ -229,27 +231,41 @@ public class TripService {
                 .recordedAt(Instant.now())
                 .build());
 
-        // Charge wallet (external call — outside DB transaction; executed last so DB is consistent first)
-        walletClient.deductFare(
-                userId,
-                fare.getFinalFare(),
-                String.format("Trip %s completed", tripId)
-        );
+        Vehicle vehicle = trip.getVehicleId() != null
+                ? vehicleRepository.findById(trip.getVehicleId()).orElse(null) : null;
+        UUID orgId = vehicle != null ? vehicle.getOrgId() : null;
+        UUID ownerUserId = vehicle != null ? vehicle.getOwnerUserId() : null;
 
-        // Record the fare split so the operator earns and platform takes commission.
-        // Best-effort: the passenger is already charged; a ledger hiccup must not fail the tap-out.
-        try {
-            Vehicle vehicle = trip.getVehicleId() != null
-                    ? vehicleRepository.findById(trip.getVehicleId()).orElse(null) : null;
-            walletClient.recordFare(
+        if (trip.getHoldId() != null) {
+            // Boarded on a ticket: draw the fare from the ticket's locked value. The
+            // wallet is untouched — that money was already reserved when the ticket
+            // was bought. Settle also writes the operator/platform ledger split.
+            HoldSettleResponse settled = walletClient.settleHold(HoldSettleRequest.builder()
+                    .holdId(trip.getHoldId())
+                    .userId(userId)
+                    .fareNpr(fare.getFinalFare())
+                    .clientTripUuid(tripId)
+                    .orgId(orgId)
+                    .ownerUserId(ownerUserId)
+                    .build());
+            if (settled != null && settled.isOwed()) {
+                trip.setOwedAmount(settled.getOwedAmount());
+                log.info("Ticket {} short by {} NPR on trip {}", trip.getHoldId(),
+                        settled.getOwedAmount(), tripId);
+            }
+        } else {
+            // Pay-as-you-go: charge the wallet, then record the split.
+            walletClient.deductFare(
                     userId,
-                    vehicle != null ? vehicle.getOrgId() : null,
-                    vehicle != null ? vehicle.getOwnerUserId() : null,
                     fare.getFinalFare(),
-                    tripId
+                    String.format("Trip %s completed", tripId)
             );
-        } catch (Exception e) {
-            log.warn("Fare split ledger failed for trip {}: {}", tripId, e.getMessage());
+            // Best-effort: the passenger is already charged; a ledger hiccup must not fail the tap-out.
+            try {
+                walletClient.recordFare(userId, orgId, ownerUserId, fare.getFinalFare(), tripId);
+            } catch (Exception e) {
+                log.warn("Fare split ledger failed for trip {}: {}", tripId, e.getMessage());
+            }
         }
 
         // Audit log
@@ -453,6 +469,20 @@ public class TripService {
                 .orElseThrow(() -> new TripNotFoundException("No active trip found for user"));
 
         return mapToResponse(trip);
+    }
+
+    /**
+     * Verify a scanned string as a ticket. Returns null when it isn't one (a normal
+     * short-lived QR), so the caller can fall back to the online path.
+     */
+    public com.yugo.trip.dto.response.TicketClaims verifyTicket(String token) {
+        if (token == null || token.isBlank()) return null;
+        try {
+            return tokenClient.verifyTicket(java.util.Map.of("token", token));
+        } catch (Exception e) {
+            log.debug("Not a ticket token ({}), using the online QR path", e.getMessage());
+            return null;
+        }
     }
 
     /**

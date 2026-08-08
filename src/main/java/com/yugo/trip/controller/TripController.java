@@ -66,7 +66,18 @@ public class TripController {
             @RequestHeader("X-User-Id") UUID userId,
             @RequestHeader(value = "X-User-Role", required = false) String userRole) throws InvalidTapException {
         requireOperatorTap(userRole);
-        UUID passengerId = resolvePassenger(request.getPassengerUserId(), userId, userRole);
+
+        // A scanned ticket identifies its own owner: verify the signature and take the
+        // passenger + ticket from the token, so an offline passenger needs no live QR.
+        UUID ticketHoldId = null;
+        UUID passengerId;
+        com.yugo.trip.dto.response.TicketClaims ticket = tripService.verifyTicket(request.getToken());
+        if (ticket != null) {
+            passengerId = ticket.getUserId();
+            ticketHoldId = ticket.getHoldId();
+        } else {
+            passengerId = resolvePassenger(request.getPassengerUserId(), userId, userRole);
+        }
 
         TripResponse active = null;
         try {
@@ -93,6 +104,8 @@ public class TripController {
             return new com.yugo.trip.dto.response.TapResponse("OUT",
                     tripService.endTrip(active.getTripId(), end, passengerId));
         }
+        // Boarding on a ticket: remember it so the fare is drawn from the ticket, not the wallet.
+        request.setHoldId(ticketHoldId);
         return new com.yugo.trip.dto.response.TapResponse("IN",
                 tripService.startTrip(request, passengerId));
     }
