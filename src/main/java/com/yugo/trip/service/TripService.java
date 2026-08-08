@@ -550,6 +550,30 @@ public class TripService {
     }
 
     /**
+     * Validate a scanned one-shot QR code and return the passenger it was issued to.
+     *
+     * This is what makes the scan mean anything: the token service checks the signature,
+     * the expiry and the replay nonce, so a made-up string, a screenshot of an old code,
+     * or a second scan of the same code all fail here rather than silently opening a trip
+     * against whatever passenger id the caller supplied.
+     */
+    public UUID validateQrToken(String token) throws InvalidTapException {
+        if (token == null || token.isBlank()) {
+            throw new InvalidTapException("No code was scanned.");
+        }
+        try {
+            Object uid = tokenClient.validateQr(java.util.Map.of("token", token)).get("userId");
+            if (uid == null) throw new InvalidTapException("That code is not valid.");
+            return UUID.fromString(uid.toString());
+        } catch (InvalidTapException e) {
+            throw e;
+        } catch (Exception e) {
+            log.warn("QR validation rejected a scan: {}", e.getMessage());
+            throw new InvalidTapException("That code is not valid, has expired, or was already used.");
+        }
+    }
+
+    /**
      * Nearest stop to a GPS point, restricted to stops ON THE GIVEN ROUTE (never a
      * stop from another route). Falls back to the route's first stop when no usable
      * coordinate is supplied.

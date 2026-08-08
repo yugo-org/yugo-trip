@@ -76,7 +76,15 @@ public class TripController {
             passengerId = ticket.getUserId();
             ticketHoldId = ticket.getHoldId();
         } else {
-            passengerId = resolvePassenger(request.getPassengerUserId(), userId, userRole);
+            // Not a ticket, so it must be a live QR code — and it has to actually verify.
+            // The passenger comes from the signed token, never from the request body: the
+            // body is written by the crew's device, so trusting it would let a tap charge
+            // any passenger without that passenger ever being present.
+            passengerId = tripService.validateQrToken(request.getToken());
+            UUID claimed = request.getPassengerUserId();
+            if (claimed != null && !claimed.equals(passengerId)) {
+                throw new InvalidTapException("That code belongs to a different passenger.");
+            }
         }
 
         TripResponse active = null;
