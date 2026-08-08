@@ -178,16 +178,18 @@ public class TripService {
         if (trip.getStatus() != TripStatus.STARTED) {
             throw new InvalidTripStateException("Trip not in progress");
         }
+
         String authHeader = extractBearerToken();
 
         // Now call with token
         UserType userType = authClient.getUserType(userId, authHeader);
 
-        // Alight stop: snap the bus's current GPS to the nearest stop on the route
-        // when the caller didn't specify one (a real tap has no manual stop entry).
+        // Alight stop: snap the bus's current GPS to the nearest stop on the route.
+        // With no usable fix, fall back to the route's LAST stop (the full ride) rather
+        // than the first — never leave a trip unpriced.
         UUID endStopId = request.getEndStopId();
         if (endStopId == null) {
-            endStopId = resolveNearestStopId(trip.getRouteId(), request.getLat(), request.getLon());
+            endStopId = resolveAlightStopId(trip.getRouteId(), request.getLat(), request.getLon());
         }
 
         FareCalculation fare = routeClient.calculateFare(
@@ -458,6 +460,22 @@ public class TripService {
      * stop from another route). Falls back to the route's first stop when no usable
      * coordinate is supplied.
      */
+    /**
+     * Alight stop from GPS; with no usable fix, the route's LAST stop so the passenger
+     * is charged the full ride instead of a zero-distance (free) trip.
+     */
+    private UUID resolveAlightStopId(UUID routeId, Double lat, Double lon) throws InvalidTapException {
+        boolean hasFix = lat != null && lon != null && !(lat == 0.0 && lon == 0.0);
+        if (hasFix) {
+            return resolveNearestStopId(routeId, lat, lon);
+        }
+        List<RouteStopResponse> stops = routeClient.getRouteStops(routeId);
+        if (stops == null || stops.isEmpty()) {
+            throw new InvalidTapException("Route has no stops configured: " + routeId);
+        }
+        return stops.get(stops.size() - 1).getStopId();
+    }
+
     private UUID resolveNearestStopId(UUID routeId, Double lat, Double lon) throws InvalidTapException {
         List<RouteStopResponse> stops = routeClient.getRouteStops(routeId);
         if (stops == null || stops.isEmpty()) {

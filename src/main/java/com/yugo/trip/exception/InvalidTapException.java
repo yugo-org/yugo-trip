@@ -2,16 +2,13 @@ package com.yugo.trip.exception;
 
 import jakarta.validation.constraints.NotNull;
 
-public class InvalidTapException extends Throwable {
-    @NotNull
-    private String message;
+/**
+ * Extends RuntimeException so Spring's @ExceptionHandler maps it to a 400. As a bare
+ * Throwable it was wrapped in IllegalStateException and surfaced as a 500.
+ */
+public class InvalidTapException extends RuntimeException {
 
     public InvalidTapException(@NotNull String message) {
-        this.message = message;
-    }
-
-    @Override
-    public String getMessage() {
-        return message;
+        super(message);
     }
 }

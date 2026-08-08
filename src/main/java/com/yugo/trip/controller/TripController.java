@@ -65,6 +65,7 @@ public class TripController {
             @Valid @RequestBody StartTripRequest request,
             @RequestHeader("X-User-Id") UUID userId,
             @RequestHeader(value = "X-User-Role", required = false) String userRole) throws InvalidTapException {
+        requireOperatorTap(userRole);
         UUID passengerId = resolvePassenger(request.getPassengerUserId(), userId, userRole);
 
         TripResponse active = null;
@@ -81,6 +82,14 @@ public class TripController {
             end.setLat(request.getLat());
             end.setLon(request.getLon());
             end.setEndStopId(request.getStartStopId());
+            // Carry the tap device through for the audit trail (operator app session id).
+            if (request.getDeviceId() != null) {
+                try {
+                    end.setDeviceId(UUID.fromString(request.getDeviceId()));
+                } catch (IllegalArgumentException ignored) {
+                    // Non-UUID device labels (e.g. "TAP-BUS-001") aren't stored on the end request.
+                }
+            }
             return new com.yugo.trip.dto.response.TapResponse("OUT",
                     tripService.endTrip(active.getTripId(), end, passengerId));
         }
@@ -99,6 +108,7 @@ public class TripController {
             @Valid @RequestBody EndTripRequest endTripRequest,
             @RequestHeader("X-User-Id") UUID userId,
             @RequestHeader(value = "X-User-Role", required = false) String userRole) throws InvalidTapException {
+        requireOperatorTap(userRole);
         UUID passengerId = resolvePassenger(endTripRequest.getPassengerUserId(), userId, userRole);
         try {
             tripService.getActiveTrip(passengerId);
@@ -117,6 +127,19 @@ public class TripController {
         boolean actsForOther = role != null
                 && (role.contains("OPERATOR") || role.contains("CONDUCTOR") || role.contains("ADMIN"));
         return (actsForOther && bodyPassengerId != null) ? bodyPassengerId : callerId;
+    }
+
+    /**
+     * A tap must be performed by the crew — their app session is the tap device (there is
+     * no separate reader hardware). A passenger cannot end their own trip from their phone
+     * and skip the stop/fare; they show their QR and the conductor scans it.
+     */
+    private void requireOperatorTap(String role) throws InvalidTapException {
+        boolean isCrew = role != null
+                && (role.contains("OPERATOR") || role.contains("CONDUCTOR") || role.contains("ADMIN"));
+        if (!isCrew) {
+            throw new InvalidTapException("Show your QR to the conductor to tap out.");
+        }
     }
 
     @GetMapping
