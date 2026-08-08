@@ -18,6 +18,10 @@ import java.util.UUID;
 public interface TripRepository extends JpaRepository<Trip, UUID> {
     Optional<Trip> findByUserIdAndStatus(UUID userId, TripStatus status);
 
+    /** A rider's completed trips since a moment — used for daily capping and transfers. */
+    List<Trip> findAllByUserIdAndStatusAndCompletedAtAfter(
+            UUID userId, TripStatus status, java.time.Instant since);
+
     // Add these new methods:
     Page<Trip> findAll(Pageable pageable);
 

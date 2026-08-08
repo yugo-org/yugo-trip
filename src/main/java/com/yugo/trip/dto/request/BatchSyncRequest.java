@@ -26,4 +26,7 @@ public class BatchSyncRequest {
     private UUID orgId;
     /** Set when operator is independent (no org) */
     private UUID ownerUserId;
+
+    /** The signed ticket these trips were sold against — verified before settling. */
+    private String holdToken;
 }

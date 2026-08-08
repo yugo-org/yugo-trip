@@ -59,6 +59,14 @@ public class TripService {
     private final VehicleTripRepository vehicleTripRepo;
     private final VehicleRepository vehicleRepository;
 
+    /** No rider pays more than this in a rolling 24h. */
+    @org.springframework.beans.factory.annotation.Value("${yugo.fare.daily-cap-npr:150}")
+    private java.math.BigDecimal dailyCapNpr;
+
+    /** Changing bus inside this window is free. */
+    @org.springframework.beans.factory.annotation.Value("${yugo.fare.transfer-window-minutes:30}")
+    private long transferWindowMinutes;
+
 
 
     @Value("${trip.max-duration-minutes}")
@@ -203,6 +211,10 @@ public class TripService {
         if (fare == null || fare.getFinalFare() == null) {
             throw new InvalidTripStateException("Fare calculation failed or returned null");
         }
+        // Free transfer, then daily cap: a rider is never charged more in a day than the
+        // cap, and a quick change of bus doesn't cost twice.
+        BigDecimal chargeable = applyTransferAndCap(userId, fare.getFinalFare());
+        fare.setFinalFare(chargeable);
 
 
 
@@ -236,7 +248,11 @@ public class TripService {
         UUID orgId = vehicle != null ? vehicle.getOrgId() : null;
         UUID ownerUserId = vehicle != null ? vehicle.getOwnerUserId() : null;
 
-        if (trip.getHoldId() != null) {
+        if (fare.getFinalFare().compareTo(BigDecimal.ZERO) <= 0) {
+            // Free transfer or daily cap reached — nothing to charge, so no wallet
+            // movement and no ledger entry.
+            log.info("Trip {} is free (transfer or daily cap)", tripId);
+        } else if (trip.getHoldId() != null) {
             // Boarded on a ticket: draw the fare from the ticket's locked value. The
             // wallet is untouched — that money was already reserved when the ticket
             // was bought. Settle also writes the operator/platform ledger split.
@@ -469,6 +485,53 @@ public class TripService {
                 .orElseThrow(() -> new TripNotFoundException("No active trip found for user"));
 
         return mapToResponse(trip);
+    }
+
+    /**
+     * Free-transfer window and daily cap, in that order.
+     *
+     * A rider changing buses inside the transfer window is not charged again, and no
+     * rider pays more than the daily cap however many trips they take. Both are the
+     * standard protections riders expect from a transit fare system.
+     */
+    private BigDecimal applyTransferAndCap(UUID userId, BigDecimal fare) {
+        Instant dayStart = Instant.now().minus(java.time.Duration.ofHours(24));
+        List<Trip> today = tripRepo.findAllByUserIdAndStatusAndCompletedAtAfter(
+                userId, TripStatus.COMPLETED, dayStart);
+
+        // ONE free transfer per paid journey: find the last trip the rider actually paid
+        // for; if it is inside the window and they have not already used their transfer,
+        // this leg is free. Otherwise a single fare would buy unlimited rides.
+        Instant transferCutoff = Instant.now().minus(java.time.Duration.ofMinutes(transferWindowMinutes));
+        Trip lastPaid = today.stream()
+                .filter(t -> t.getCompletedAt() != null
+                        && t.getDiscountedFare() != null
+                        && t.getDiscountedFare().compareTo(BigDecimal.ZERO) > 0)
+                .max(java.util.Comparator.comparing(Trip::getCompletedAt))
+                .orElse(null);
+        if (lastPaid != null && lastPaid.getCompletedAt().isAfter(transferCutoff)) {
+            boolean transferAlreadyUsed = today.stream().anyMatch(t ->
+                    t.getCompletedAt() != null
+                            && t.getCompletedAt().isAfter(lastPaid.getCompletedAt())
+                            && (t.getDiscountedFare() == null
+                                || t.getDiscountedFare().compareTo(BigDecimal.ZERO) == 0));
+            if (!transferAlreadyUsed) {
+                log.info("Free transfer for user {} — one per paid journey, within {} min",
+                        userId, transferWindowMinutes);
+                return BigDecimal.ZERO;
+            }
+        }
+
+        // Daily cap: charge only up to what is left of the cap.
+        BigDecimal paidToday = today.stream()
+                .map(t -> t.getDiscountedFare() != null ? t.getDiscountedFare() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal capLeft = dailyCapNpr.subtract(paidToday);
+        if (capLeft.compareTo(BigDecimal.ZERO) <= 0) {
+            log.info("Daily cap reached for user {} ({} NPR) — trip is free", userId, dailyCapNpr);
+            return BigDecimal.ZERO;
+        }
+        return fare.min(capLeft);
     }
 
     /**

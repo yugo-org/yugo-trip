@@ -26,6 +26,7 @@ public class BatchSyncService {
 
     private final TripRepository tripRepo;
     private final WalletServiceClient walletClient;
+    private final TripService tripService;
 
     @Transactional
     public BatchSyncResponse sync(BatchSyncRequest request) {
@@ -33,6 +34,23 @@ public class BatchSyncService {
         int settled = 0, owed = 0, skipped = 0;
         BigDecimal totalSettled = BigDecimal.ZERO;
         BigDecimal totalOwed = BigDecimal.ZERO;
+
+        // The batch is only as trustworthy as the ticket it claims to draw from: verify
+        // the signed ticket and make the client-supplied hold/user match its claims.
+        // Without this an offline device could invent a holdId and settle against it.
+        if (request.getHoldToken() != null && !request.getHoldToken().isBlank()) {
+            com.yugo.trip.dto.response.TicketClaims claims =
+                    tripService.verifyTicket(request.getHoldToken());
+            if (claims == null
+                    || !claims.getHoldId().equals(request.getHoldId())
+                    || !claims.getUserId().equals(request.getUserId())) {
+                throw new com.yugo.trip.exception.InvalidTapException(
+                        "Ticket does not match the trips being synced");
+            }
+        } else {
+            throw new com.yugo.trip.exception.InvalidTapException(
+                    "Offline trips must carry the signed ticket they were sold against");
+        }
 
         for (OfflineTripRecord record : request.getTrips()) {
             // Idempotency check — already synced
