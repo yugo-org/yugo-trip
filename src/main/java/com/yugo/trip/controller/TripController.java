@@ -55,6 +55,28 @@ public class TripController {
         return tripService.startTrip(request, passengerId);
     }
 
+    /**
+     * The result of a tap, keyed on the scanned code.
+     *
+     * A camera fires many frames a second and a flaky connection invites retries, so the
+     * same code reaches this endpoint more than once. The code is single use, so the second
+     * attempt would be rejected as a replay and the crew would be told the passenger's
+     * fresh code was "already used" — for a tap that in fact succeeded.
+     *
+     * Returning the first result for a repeated code makes the tap idempotent: one scan is
+     * one trip, however many times the request arrives. Replay protection is unaffected —
+     * a repeat cannot open a second trip or charge a second fare, which is what it is for.
+     */
+    private final java.util.Map<String, TapMemo> recentTaps = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private record TapMemo(com.yugo.trip.dto.response.TapResponse response, java.time.Instant at) {}
+
+    /** Codes live five minutes, so a memo outliving that can never be asked for again. */
+    private void forgetOldTaps() {
+        java.time.Instant cutoff = java.time.Instant.now().minusSeconds(360);
+        recentTaps.entrySet().removeIf(e -> e.getValue().at().isBefore(cutoff));
+    }
+
     @PostMapping("/tap")
     @Operation(
         summary = "Tap — backend decides entry or exit",
@@ -66,6 +88,12 @@ public class TripController {
             @RequestHeader("X-User-Id") UUID userId,
             @RequestHeader(value = "X-User-Role", required = false) String userRole) throws InvalidTapException {
         requireOperatorTap(userRole);
+
+        forgetOldTaps();
+        TapMemo seen = recentTaps.get(request.getToken());
+        if (seen != null) {
+            return seen.response();
+        }
 
         // A scanned ticket identifies its own owner: verify the signature and take the
         // passenger + ticket from the token, so an offline passenger needs no live QR.
@@ -109,15 +137,24 @@ public class TripController {
                     // Non-UUID device labels (e.g. "TAP-BUS-001") aren't stored on the end request.
                 }
             }
-            return new com.yugo.trip.dto.response.TapResponse("OUT",
-                    tripService.endTrip(active.getTripId(), end, passengerId));
+            return remember(request.getToken(), new com.yugo.trip.dto.response.TapResponse("OUT",
+                    tripService.endTrip(active.getTripId(), end, passengerId)));
         }
         // Boarding on a ticket: remember it so the fare is drawn from the ticket, not the wallet.
         request.setHoldId(ticketHoldId);
         // `userId` is the crew member scanning. Their run knows which bus this is, which
         // is what decides who gets paid for the ride.
-        return new com.yugo.trip.dto.response.TapResponse("IN",
-                tripService.startTrip(request, passengerId, userId));
+        return remember(request.getToken(), new com.yugo.trip.dto.response.TapResponse("IN",
+                tripService.startTrip(request, passengerId, userId)));
+    }
+
+    /** Keep a tap's outcome so a repeat of the same code replays it instead of failing. */
+    private com.yugo.trip.dto.response.TapResponse remember(
+            String token, com.yugo.trip.dto.response.TapResponse response) {
+        if (token != null && !token.isBlank()) {
+            recentTaps.put(token, new TapMemo(response, java.time.Instant.now()));
+        }
+        return response;
     }
 
     @PostMapping("/{tripId}/end")
