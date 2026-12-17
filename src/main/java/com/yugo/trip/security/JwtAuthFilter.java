@@ -8,6 +8,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -19,6 +20,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class JwtAuthFilter extends OncePerRequestFilter {
@@ -29,11 +31,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
-        String requestUri = request.getRequestURI();
-        System.out.println("JwtAuthFilter invoked: " + requestUri);
 
         String authHeader = request.getHeader("Authorization");
-        System.out.println("Authorization header: " + authHeader);
 
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             try {
@@ -42,7 +41,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
                 String role = user.getRole();
                 if (role == null || role.isBlank()) {
-                    System.err.println("User role missing or empty");
+                    log.warn("User role missing or empty");
                     response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "User role missing in token");
                     return;
                 }
@@ -71,12 +70,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 request.setAttribute("orgId", user.getOrgId());
 
             } catch (Exception e) {
-                System.err.println("JwtAuthFilter token validation failed: " + e.getMessage());
+                log.warn("Token validation failed: {}", e.getMessage());
                 response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid or expired token");
                 return;
             }
-        } else {
-            System.out.println("No valid Authorization header found, skipping authentication.");
         }
 
         filterChain.doFilter(request, response);
