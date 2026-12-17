@@ -10,6 +10,8 @@ Tap-in / tap-out trips and fare settlement for Yugo.
 
 `yugo-trip` records passenger journeys. A conductor scans a passenger's QR code or offline ticket to open a trip and scans again to close it; the service then gets the fare from [yugo-route](https://github.com/yugo-org/yugo-route) and settles it through [yugo-wallet](https://github.com/yugo-org/yugo-wallet). It also manages vehicles, operator assignments and vehicle runs.
 
+[Yugo overview](https://github.com/yugo-org) · [Architecture](https://github.com/yugo-org#architecture) · [Run the platform](https://github.com/yugo-org/yugo-infra)
+
 ## Architecture
 
 ```mermaid
